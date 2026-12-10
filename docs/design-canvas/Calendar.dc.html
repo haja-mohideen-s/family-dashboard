@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Calendar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B59C3}a:hover{color:#1d3f8f}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #2B59C3;outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF; color: #17212B; font-family: Overpass, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+  <main style="flex: 1; overflow-y: auto; padding: 22px 20px 100px">
+    <header style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+      <h1 style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">December</h1>
+      <div role="group" aria-label="View" style="display: flex; padding: 3px; border-radius: 22px; background: #F3F4F6">
+        <button onClick="{{toWeek}}" aria-pressed="{{weekPressed}}" style="{{weekBtn}}">Week</button>
+        <button onClick="{{toMonth}}" aria-pressed="{{monthPressed}}" style="{{monthBtn}}">Month</button>
+      </div>
+    </header>
+
+    <div role="group" aria-label="Show events for" style="display: flex; gap: 6px; margin: 14px -20px 0; padding: 0 20px; overflow-x: auto">
+      <sc-for list="{{chips}}" as="c" hint-placeholder-count="5">
+        <button onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="{{c.style}}"><span style="{{c.dot}}"></span>{{c.name}}</button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{isWeek}}" hint-placeholder-val="{{ true }}">
+      <p style="margin: 14px 0 4px; font-size: 14px; color: #5A6573">Mon 7 to Sun 13 Dec. School holidays all week.</p>
+      <ol style="list-style: none; margin: 0; padding: 0">
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+          <li style="display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-bottom: 1px solid #ECEEF1">
+            <div style="{{d.dayStyle}}">
+              <span style="font-size: 12px; font-weight: 700">{{d.dow}}</span>
+              <span class="tnum" style="font-size: 22px; font-weight: 800; line-height: 1">{{d.num}}</span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+              <sc-for list="{{d.items}}" as="e" hint-placeholder-count="2">
+                <button onClick="{{e.open}}" style="{{e.style}}">
+                  <span class="tnum" style="flex: none; width: 44px; font-size: 13px; font-weight: 800">{{e.time}}</span>
+                  <span style="flex: 1; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{e.title}}</span>
+                  <span style="flex: none; font-size: 12px; font-weight: 700; opacity: .85">{{e.whoShort}}</span>
+                </button>
+              </sc-for>
+              <sc-if value="{{d.empty}}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 14px; color: #8A939E; padding: 6px 0">Nothing for this filter</span>
+              </sc-if>
+            </div>
+          </li>
+        </sc-for>
+      </ol>
+    </sc-if>
+
+    <sc-if value="{{isMonth}}" hint-placeholder-val="{{ false }}">
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 16px; font-size: 12px; font-weight: 700; color: #5A6573; text-align: center">
+        <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin-top: 6px">
+        <sc-for list="{{cells}}" as="c" hint-placeholder-count="35">
+          <div style="{{c.style}}">
+            <span class="tnum" style="{{c.numStyle}}">{{c.num}}</span>
+            <span style="{{c.bar}}"></span>
+            <span style="display: flex; gap: 3px; justify-content: center; margin-top: 4px">
+              <sc-for list="{{c.dots}}" as="dot" hint-placeholder-count="2"><span style="{{dot.style}}"></span></sc-for>
+            </span>
+          </div>
+        </sc-for>
+      </div>
+      <ul style="list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+        <li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 14px; border-radius: 4px; background: #FFF4E5; border: 1px solid #F2D3A8"></span>School holidays, from the School calendar</li>
+        <li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; height: 6px; border-radius: 3px; background: #2B59C3"></span>Penang trip, Sun 20 to Thu 24 Dec</li>
+        <li style="display: flex; align-items: center; gap: 10px"><span style="width: 22px; text-align: center; font-weight: 800; color: #B42318">25</span>Christmas Day, Holidays in Singapore</li>
+      </ul>
+    </sc-if>
+  </main>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 78px; padding-bottom: 14px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #E3E6EA; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Home</a>
+    <a href="Calendar.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 800; color: #17212B; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Calendar</a>
+    <a href="Tasks.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l2 2 4-4M4 14l2 2 4-4M14 7h7M14 15h7"></path></svg>Tasks</a>
+    <a href="Grocery.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h3l2 11h11l2-8H7"></path><circle cx="10" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle></svg>Grocery</a>
+    <a href="More.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+  </nav>
+
+  <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(23,33,43,.45); display: flex; flex-direction: column; justify-content: flex-end">
+      <button onClick="{{close}}" aria-label="Close" style="flex: 1; border: 0; background: transparent"></button>
+      <div role="dialog" aria-label="Event" style="background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 28px">
+        <div style="width: 40px; height: 4px; border-radius: 2px; background: #D9DDE2; margin: 0 auto 14px"></div>
+        <h2 style="margin: 0; font-size: 22px; font-weight: 800; line-height: 1.15">{{sel.title}}</h2>
+        <p style="margin: 4px 0 0; color: #5A6573">{{sel.when}}. {{sel.cal}} calendar.</p>
+        <h3 style="margin: 18px 0 8px; font-size: 15px; font-weight: 800">Who is it for?</h3>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <sc-for list="{{tagBtns}}" as="b" hint-placeholder-count="4">
+            <button onClick="{{b.toggle}}" aria-pressed="{{b.pressed}}" style="{{b.style}}">{{b.name}}</button>
+          </sc-for>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 13px; color: #5A6573">Tags are stored on the Google Calendar event, so the app knows whose it is.</p>
+        <div style="display: flex; gap: 8px; margin-top: 16px">
+          <button style="flex: 1; min-height: 48px; border-radius: 24px; border: 1.5px solid #D9DDE2; background: #FFFFFF; color: #17212B; font-weight: 700">Edit event</button>
+          <button onClick="{{close}}" style="flex: 1; min-height: 48px; border-radius: 24px; border: 0; background: #17212B; color: #FFFFFF; font-weight: 800">Done</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'week', filter: 'all', sel: null, tags: {} }; }
+  renderVals() {
+    const s = this.state;
+    const M = { haja: ['Haja', '#2B59C3', '#E6EDFA'], mira: ['Mira', '#8A3FB8', '#F2E8F8'], zara: ['Zara', '#D6336C', '#FCE4EC'], ilyas: ['Ilyas', '#13896F', '#E2F4EF'], all: ['Everyone', '#17212B', '#E9EBEE'] };
+    const chips = ['all', 'haja', 'mira', 'zara', 'ilyas'].map((id) => {
+      const on = s.filter === id; const m = M[id];
+      return { name: m[0], pressed: on ? 'true' : 'false', pick: () => this.setState({ filter: id }),
+        style: 'flex:none;display:flex;align-items:center;gap:7px;min-height:38px;padding:0 14px;border-radius:19px;font-size:14px;font-weight:700;' + (on ? 'border:1.5px solid ' + m[1] + ';background:' + m[1] + ';color:#FFFFFF' : 'border:1.5px solid #D9DDE2;background:#FFFFFF;color:#17212B'),
+        dot: 'width:10px;height:10px;border-radius:5px;background:' + (on ? '#FFFFFF' : m[1]) };
+    });
+    const W = [
+      ['Mon', 7, [['e1', '7:45', 'Holiday swim camp starts', ['ilyas'], 'Family'], ['e2', '19:00', 'Yoga', ['mira'], 'Family']]],
+      ['Tue', 8, [['e3', '10:00', 'Art workshop', ['zara'], 'Family']]],
+      ['Wed', 9, [['e4', 'All day', 'School fees GIRO', ['zara', 'ilyas'], 'Payments'], ['e5', 'All day', 'Deadline: CCA consent form', ['haja', 'zara'], 'Family']]],
+      ['Thu', 10, [['e6', '10:30', 'Dentist check-up', ['haja'], 'Family'], ['e7', '14:00', 'Piano lesson', ['zara'], 'Family'], ['e8', '19:30', "Dinner at Nana's", ['all'], 'Family']]],
+      ['Fri', 11, [['e9', '20:00', 'Dinner out, just us', ['haja', 'mira'], 'Family']]],
+      ['Sat', 12, [['e10', '11:00', "Aryan's birthday party", ['ilyas'], 'Family']]],
+      ['Sun', 13, [['e11', '8:00', 'Cycling, East Coast', ['all'], 'Family']]]
+    ];
+    const tagsOf = (id, who) => s.tags[id] || who;
+    const all = {};
+    const days = W.map(([dow, num, list]) => {
+      const items = list.filter(([id, , , who]) => { const w = tagsOf(id, who); return s.filter === 'all' || w.includes('all') || w.includes(s.filter); }).map(([id, time, title, who, cal]) => {
+        const w = tagsOf(id, who); const m = M[w[0]]; all[id] = { id, title, when: dow + ' ' + num + ' Dec, ' + time, cal, who };
+        return { time, title, whoShort: w.map((x) => M[x][0]).join(' + '), open: () => this.setState({ sel: id }),
+          style: 'display:flex;align-items:center;gap:6px;width:100%;min-height:40px;padding:0 10px;border-radius:10px;border:0;text-align:left;font-size:14px;color:' + (w[0] === 'all' ? '#17212B' : m[1]) + ';background:' + m[2] + ';box-shadow:inset 4px 0 0 ' + m[1] };
+      });
+      const today = num === 10;
+      return { dow, num, items, empty: items.length === 0,
+        dayStyle: 'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:52px;border-radius:12px;' + (today ? 'background:#17212B;color:#FFFFFF' : 'color:#17212B') };
+    });
+    W.forEach(([dow, num, list]) => list.forEach(([id, time, title, who, cal]) => { if (!all[id]) all[id] = { id, title, when: dow + ' ' + num + ' Dec, ' + time, cal, who }; }));
+    const dotsFor = { 1: ['zara'], 3: ['mira'], 5: ['haja', 'ilyas'], 7: ['ilyas', 'mira'], 8: ['zara'], 9: ['zara', 'haja'], 10: ['haja', 'zara', 'all'], 11: ['haja'], 12: ['ilyas'], 13: ['all'], 14: ['zara'], 16: ['haja'], 17: ['mira'], 19: ['ilyas'], 20: ['all'], 23: ['haja'], 25: ['all'], 28: ['zara'], 31: ['all'] };
+    const cells = [];
+    for (let i = 0; i < 35; i++) {
+      const n = i; const inMonth = n >= 1 && n <= 31; const trip = n >= 20 && n <= 24;
+      const dots = (dotsFor[n] || []).filter((w) => s.filter === 'all' || w === 'all' || w === s.filter).map((w) => ({ style: 'width:6px;height:6px;border-radius:3px;background:' + M[w][1] }));
+      cells.push({ num: inMonth ? n : '', dots,
+        style: 'height:58px;border-radius:8px;padding-top:6px;box-sizing:border-box;text-align:center;' + (inMonth ? 'background:#FFF4E5' : 'background:transparent') + (n === 10 ? ';box-shadow:inset 0 0 0 2px #17212B' : ''),
+        numStyle: 'display:block;font-size:14px;font-weight:' + (n === 10 || n === 25 ? 800 : 600) + ';color:' + (n === 25 ? '#B42318' : '#17212B'),
+        bar: 'display:block;height:5px;margin:3px ' + (n === 24 ? '6px' : '-2px') + ' 0 ' + (n === 20 ? '6px' : '-2px') + ';border-radius:3px;background:' + (trip ? '#2B59C3' : 'transparent') });
+    }
+    const sel = s.sel ? all[s.sel] : null;
+    const cur = sel ? tagsOf(sel.id, sel.who) : [];
+    const tagBtns = ['haja', 'mira', 'zara', 'ilyas'].map((id) => {
+      const on = cur.includes(id) || cur.includes('all'); const m = M[id];
+      return { name: m[0], pressed: on ? 'true' : 'false',
+        toggle: () => { let base = cur.includes('all') ? ['haja', 'mira', 'zara', 'ilyas'] : cur.slice(); base = on ? base.filter((x) => x !== id) : base.concat(id); if (base.length === 4) base = ['all']; if (!base.length) return; this.setState({ tags: { ...s.tags, [sel.id]: base } }); },
+        style: 'min-height:44px;padding:0 16px;border-radius:22px;font-size:15px;font-weight:700;' + (on ? 'border:2px solid ' + m[1] + ';background:' + m[1] + ';color:#FFFFFF' : 'border:2px solid #D9DDE2;background:#FFFFFF;color:#17212B') };
+    });
+    const seg = (on) => 'min-height:36px;padding:0 14px;border-radius:18px;border:0;font-size:14px;font-weight:700;' + (on ? 'background:#FFFFFF;color:#17212B;box-shadow:0 1px 3px rgba(23,33,43,.18)' : 'background:transparent;color:#5A6573');
+    return { chips, days, cells, isWeek: s.view === 'week', isMonth: s.view === 'month',
+      weekBtn: seg(s.view === 'week'), monthBtn: seg(s.view === 'month'), weekPressed: s.view === 'week' ? 'true' : 'false', monthPressed: s.view === 'month' ? 'true' : 'false',
+      toWeek: () => this.setState({ view: 'week' }), toMonth: () => this.setState({ view: 'month' }),
+      hasSel: !!sel, sel: sel || { title: '', when: '', cal: '' }, tagBtns, close: () => this.setState({ sel: null }) };
+  }
+}
+</script>
+</body>
+</html>

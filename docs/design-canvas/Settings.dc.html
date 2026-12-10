@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B59C3}a:hover{color:#1d3f8f}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2B59C3;outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF; color: #17212B; font-family: Overpass, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+  <main style="flex: 1; overflow-y: auto; padding: 22px 20px 100px">
+    <div style="display: flex; align-items: center; gap: 6px">
+      <a href="More.dc.html" aria-label="Back to More" style="width: 40px; height: 40px; margin-left: -10px; display: grid; place-items: center; color: #17212B"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+      <h1 style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Settings</h1>
+    </div>
+
+    <h2 style="margin: 18px 0 6px; font-size: 19px; font-weight: 800">Members</h2>
+    <ul style="list-style: none; margin: 0; padding: 0">
+      <sc-for list="{{members}}" as="m" hint-placeholder-count="4">
+        <li style="padding: 10px 0; border-bottom: 1px solid #ECEEF1">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <span style="{{m.avatar}}">{{m.initial}}</span>
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 800">{{m.name}}</span><span style="display: block; font-size: 13px; color: #5A6573">{{m.role}}</span></span>
+          </div>
+          <div role="radiogroup" aria-label="{{m.colourLabel}}" style="display: flex; gap: 8px; margin: 8px 0 0 48px">
+            <sc-for list="{{m.swatches}}" as="w" hint-placeholder-count="5"><button role="radio" aria-checked="{{w.checked}}" aria-label="{{w.label}}" onClick="{{w.pick}}" style="{{w.style}}"></button></sc-for>
+          </div>
+        </li>
+      </sc-for>
+    </ul>
+
+    <h2 style="margin: 22px 0 6px; font-size: 19px; font-weight: 800">Linked calendars</h2>
+    <ul style="list-style: none; margin: 0; padding: 0; font-size: 15px">
+      <li style="display: flex; justify-content: space-between; gap: 10px; min-height: 48px; align-items: center; border-bottom: 1px solid #ECEEF1"><span><span style="display: block; font-weight: 700">Family</span><span style="display: block; font-size: 13px; color: #5A6573">Family group calendar, alerts 1 hour before</span></span><span style="font-size: 13px; font-weight: 700; color: #0B6B55">Can edit</span></li>
+      <li style="display: flex; justify-content: space-between; gap: 10px; min-height: 48px; align-items: center; border-bottom: 1px solid #ECEEF1"><span><span style="display: block; font-weight: 700">School</span><span style="display: block; font-size: 13px; color: #5A6573">Alerts 1 day before</span></span><span style="font-size: 13px; font-weight: 700; color: #0B6B55">Can edit</span></li>
+      <li style="display: flex; justify-content: space-between; gap: 10px; min-height: 48px; align-items: center; border-bottom: 1px solid #ECEEF1"><span><span style="display: block; font-weight: 700">Payments</span><span style="display: block; font-size: 13px; color: #5A6573">Alerts 3 days and 1 day before</span></span><span style="font-size: 13px; font-weight: 700; color: #0B6B55">Can edit</span></li>
+      <li style="display: flex; justify-content: space-between; gap: 10px; min-height: 48px; align-items: center; border-bottom: 1px solid #ECEEF1"><span><span style="display: block; font-weight: 700">Holidays in Singapore</span><span style="display: block; font-size: 13px; color: #5A6573">From Google</span></span><span style="font-size: 13px; font-weight: 700; color: #5A6573">Read only</span></li>
+    </ul>
+
+    <h2 style="margin: 22px 0 6px; font-size: 19px; font-weight: 800">Telegram reminders</h2>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: #F3F4F6"><span style="flex: 1"><span style="display: block; font-weight: 700">Haja</span><span style="display: block; font-size: 13px; color: #5A6573">Linked. Morning digest at 7:00 am.</span></span><span style="font-size: 13px; font-weight: 700; color: #0B6B55">Linked</span></div>
+      <div style="padding: 12px; border-radius: 14px; background: #FFF1E8">
+        <div style="font-weight: 700">Mira</div>
+        <div style="font-size: 14px; color: #5A6573; margin-top: 2px">Open the family bot in Telegram and send this code once:</div>
+        <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px">
+          <span class="tnum" style="flex: 1; font-size: 24px; font-weight: 800; letter-spacing: .12em">482 913</span>
+          <button onClick="{{copy}}" style="min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1.5px solid #17212B; background: #FFFFFF; color: #17212B; font-size: 14px; font-weight: 800">{{copyLabel}}</button>
+        </div>
+      </div>
+    </div>
+
+    <h2 style="margin: 22px 0 6px; font-size: 19px; font-weight: 800">School year</h2>
+    <sc-if value="{{notImported}}" hint-placeholder-val="{{ true }}">
+      <p style="margin: 0 0 10px; font-size: 14px; color: #5A6573">MOE primary school dates for 2027. These go on the School calendar.</p>
+      <ol style="list-style: none; margin: 0; padding: 0; font-size: 14px">
+        <sc-for list="{{terms}}" as="t" hint-placeholder-count="8">
+          <li style="{{t.style}}"><span style="font-weight: 700">{{t.name}}</span><span class="tnum" style="white-space: nowrap">{{t.dates}}</span></li>
+        </sc-for>
+      </ol>
+      <button onClick="{{doImport}}" style="width: 100%; margin-top: 12px; min-height: 50px; border-radius: 25px; border: 0; background: #17212B; color: #FFFFFF; font-size: 16px; font-weight: 800">Import 2027 school dates</button>
+    </sc-if>
+    <sc-if value="{{imported}}" hint-placeholder-val="{{ false }}">
+      <div style="padding: 14px; border-radius: 14px; background: #E2F4EF; color: #0B5E4B; font-weight: 700">8 periods imported to the School calendar, Term I to year-end holidays.</div>
+    </sc-if>
+
+    <h2 style="margin: 22px 0 6px; font-size: 19px; font-weight: 800">Packing template</h2>
+    <p style="margin: 0; font-size: 14px; color: #5A6573">14 items and 4 pre-trip tasks. Each new trip gets a copy.</p>
+    <p style="margin: 18px 0 0; font-size: 12px; color: #6B7480">Sample family and data.</p>
+  </main>
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 78px; padding-bottom: 14px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #E3E6EA; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Home</a>
+    <a href="Calendar.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Calendar</a>
+    <a href="Tasks.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l2 2 4-4M4 14l2 2 4-4M14 7h7M14 15h7"></path></svg>Tasks</a>
+    <a href="Grocery.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h3l2 11h11l2-8H7"></path><circle cx="10" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle></svg>Grocery</a>
+    <a href="More.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 800; color: #17212B; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { col: { haja: '#2B59C3', mira: '#8A3FB8', zara: '#D6336C', ilyas: '#13896F' }, imported: false, copied: false }; }
+  renderVals() {
+    const s = this.state;
+    const palette = [['#2B59C3', 'Blue'], ['#8A3FB8', 'Purple'], ['#D6336C', 'Rose'], ['#13896F', 'Green'], ['#B7791F', 'Ochre'], ['#C2410C', 'Orange']];
+    const P = [['haja', 'Haja', 'Adult, admin. Signs in with Google.'], ['mira', 'Mira', 'Adult, full edit. Signs in with Google.'], ['zara', 'Zara', 'Child, P5 in 2027. Tag only.'], ['ilyas', 'Ilyas', 'Child, P3 in 2027. Tag only.']];
+    const members = P.map(([id, name, role]) => ({ name, role, initial: name[0], colourLabel: 'Colour for ' + name,
+      avatar: 'flex:none;width:36px;height:36px;border-radius:18px;display:grid;place-items:center;color:#FFFFFF;font-weight:800;transition:background .2s;background:' + s.col[id],
+      swatches: palette.map(([c, label]) => { const on = s.col[id] === c; const taken = !on && Object.values(s.col).includes(c);
+        return { label: label + (taken ? ', used by someone else' : ''), checked: String(on), pick: () => { if (!taken) this.setState({ col: { ...s.col, [id]: c } }); },
+          style: 'width:32px;height:32px;border-radius:16px;padding:0;border:0;background:' + c + ';opacity:' + (taken ? 0.25 : 1) + ';box-shadow:' + (on ? '0 0 0 3px #FFFFFF,0 0 0 5px ' + c : 'none') }; }) }));
+    const T = [['Term I', 'Mon 4 Jan to Fri 12 Mar'], ['March holidays', 'Sat 13 to Sun 21 Mar', 1], ['Term II', 'Mon 22 Mar to Fri 28 May'], ['June holidays', 'Sat 29 May to Sun 27 Jun', 1], ['Term III', 'Mon 28 Jun to Fri 3 Sep'], ['September holidays', 'Sat 4 to Sun 12 Sep', 1], ['Term IV', 'Mon 13 Sep to Fri 19 Nov'], ['Year-end holidays', 'Sat 20 Nov to Fri 31 Dec', 1]];
+    const terms = T.map(([name, dates, h]) => ({ name, dates, style: 'display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:8px;' + (h ? 'background:#FFF4E5' : '') }));
+    return { members, terms, notImported: !s.imported, imported: s.imported, doImport: () => this.setState({ imported: true }),
+      copyLabel: s.copied ? 'Copied' : 'Copy', copy: () => { try { navigator.clipboard.writeText('482913'); } catch (e) {} this.setState({ copied: true }); } };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Goals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B59C3}a:hover{color:#1d3f8f}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2B59C3;outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF; color: #17212B; font-family: Overpass, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+  <main style="flex: 1; overflow-y: auto; padding: 22px 20px 100px">
+    <header style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 6px">
+        <a href="More.dc.html" aria-label="Back to More" style="width: 40px; height: 40px; margin-left: -10px; display: grid; place-items: center; color: #17212B"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+        <h1 style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Goals</h1>
+      </div>
+      <button style="min-height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #17212B; color: #FFFFFF; font-size: 14px; font-weight: 800">Add goal</button>
+    </header>
+    <p style="margin: 8px 0 0; font-size: 14px; color: #5A6573">Next review Fri 1 Jan, on the Family calendar.</p>
+
+    <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px">
+      <sc-for list="{{goals}}" as="g" hint-placeholder-count="4">
+        <article style="{{g.cardStyle}}">
+          <button onClick="{{g.toggle}}" aria-expanded="{{g.expanded}}" style="width: 100%; padding: 16px; border: 0; background: transparent; color: #17212B; text-align: left; display: block">
+            <span style="display: flex; justify-content: space-between; align-items: center; gap: 10px">
+              <span style="{{g.ownerStyle}}">{{g.owner}}</span>
+              <span style="font-size: 13px; font-weight: 700; color: #5A6573">{{g.category}}, by {{g.target}}</span>
+            </span>
+            <span style="display: block; margin-top: 8px; font-size: 19px; font-weight: 800; line-height: 1.2">{{g.title}}</span>
+            <span style="display: block; margin-top: 2px; font-size: 14px; color: #5A6573">{{g.why}}</span>
+            <span style="display: flex; align-items: center; gap: 10px; margin-top: 12px">
+              <span style="flex: 1; display: flex; gap: 4px" aria-hidden="true">
+                <sc-for list="{{g.segs}}" as="sg" hint-placeholder-count="4"><span style="{{sg.style}}"></span></sc-for>
+              </span>
+              <span class="tnum" style="font-size: 14px; font-weight: 800">{{g.progress}}</span>
+            </span>
+            <span style="display: block; margin-top: 10px; font-size: 14px"><span style="font-weight: 700">Next:</span> {{g.next}}</span>
+          </button>
+          <sc-if value="{{g.open}}" hint-placeholder-val="{{ false }}">
+            <ul style="list-style: none; margin: 0; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 2px">
+              <sc-for list="{{g.ms}}" as="m" hint-placeholder-count="4">
+                <li>
+                  <button onClick="{{m.tick}}" aria-pressed="{{m.pressed}}" style="width: 100%; min-height: 44px; display: flex; align-items: center; gap: 12px; border: 0; background: transparent; padding: 0; text-align: left; color: #17212B">
+                    <span style="{{m.box}}"><sc-if value="{{m.done}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></span>
+                    <span style="{{m.textStyle}}">{{m.title}}</span>
+                    <span class="tnum" style="font-size: 13px; color: #5A6573; white-space: nowrap">{{m.date}}</span>
+                  </button>
+                </li>
+              </sc-for>
+            </ul>
+          </sc-if>
+        </article>
+      </sc-for>
+    </div>
+  </main>
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 78px; padding-bottom: 14px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #E3E6EA; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Home</a>
+    <a href="Calendar.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Calendar</a>
+    <a href="Tasks.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l2 2 4-4M4 14l2 2 4-4M14 7h7M14 15h7"></path></svg>Tasks</a>
+    <a href="Grocery.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h3l2 11h11l2-8H7"></path><circle cx="10" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle></svg>Grocery</a>
+    <a href="More.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 800; color: #17212B; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { open: 'swim', done: {} }; }
+  renderVals() {
+    const s = this.state;
+    const O = { ilyas: ['Ilyas', '#13896F', '#E2F4EF'], zara: ['Zara', '#D6336C', '#FCE4EC'], family: ['Family', '#17212B', '#E9EBEE'], mira: ['Mira', '#8A3FB8', '#F2E8F8'] };
+    const G = [
+      { id: 'swim', title: 'Ilyas swims 50 m on his own', why: 'So he is safe at any pool or beach.', owner: 'ilyas', category: 'Health', target: 'Mar 2027',
+        ms: [['Stage 1 badge', 'Jul', true], ['Stage 2 badge', 'Oct', true], ['Stage 3 test', 'Sat 19 Dec', false], ['Stage 4 test', 'Feb', false], ['50 m swim', 'Mar', false]] },
+      { id: 'read', title: 'Zara reads 30 books this year', why: 'Reading for fun before P5 gets busy.', owner: 'zara', category: 'Education', target: 'Dec 2026',
+        ms: [['10 books', 'Apr', true], ['20 books', 'Aug', true], ['30 books', 'Thu 31 Dec', false]] },
+      { id: 'room', title: "Redo the kids' bedroom", why: 'Two desks before school starts.', owner: 'family', category: 'Home', target: 'Mar 2027',
+        ms: [['Pick a layout', 'Oct', true], ['Get three quotes', 'Nov', true], ['Choose contractor', 'Fri 15 Jan', false], ['Works done', 'Mar', false]] },
+      { id: 'save', title: 'Six months of expenses set aside', why: 'A buffer for surprises.', owner: 'family', category: 'Finance', target: 'Jun 2027',
+        ms: [['Two months', 'Feb', true], ['Four months', 'Aug', true], ['Six months', 'Jun 2027', false]] }
+    ];
+    const accent = { Health: '#13896F', Education: '#D6336C', Home: '#B7791F', Finance: '#2B59C3' };
+    const goals = G.map((g) => {
+      const isDone = (i, d) => (s.done[g.id + i] === undefined ? d : s.done[g.id + i]);
+      const ms = g.ms.map(([title, date, d], i) => { const dn = isDone(i, d); return { title, date, done: dn, pressed: dn ? 'true' : 'false',
+        tick: () => this.setState({ done: { ...s.done, [g.id + i]: !dn } }),
+        box: 'flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;' + (dn ? 'background:' + accent[g.category] : 'border:2px solid #8A939E;box-sizing:border-box'),
+        textStyle: 'flex:1;font-weight:600;' + (dn ? 'color:#6B7480;text-decoration:line-through' : '') }; });
+      const count = ms.filter((m) => m.done).length; const nxt = ms.find((m) => !m.done); const open = s.open === g.id; const o = O[g.owner];
+      return { title: g.title, why: g.why, category: g.category, target: g.target, owner: o[0], ms, open, expanded: open ? 'true' : 'false',
+        progress: count + ' of ' + ms.length, next: nxt ? nxt.title + ', ' + nxt.date : 'All milestones done',
+        segs: ms.map((m) => ({ style: 'flex:1;height:8px;border-radius:4px;transition:background .3s;background:' + (m.done ? accent[g.category] : '#DDE1E6') })),
+        toggle: () => this.setState({ open: open ? null : g.id }),
+        ownerStyle: 'padding:2px 10px;border-radius:10px;font-size:13px;font-weight:800;background:' + o[2] + ';color:' + o[1],
+        cardStyle: 'border-radius:18px;overflow:hidden;' + (open ? 'background:#FFFFFF;box-shadow:inset 0 0 0 2px #17212B' : 'background:#F3F4F6') };
+    });
+    return { goals };
+  }
+}
+</script>
+</body>
+</html>

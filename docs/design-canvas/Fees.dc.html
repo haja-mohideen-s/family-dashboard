@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fees</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B59C3}a:hover{color:#1d3f8f}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2B59C3;outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF; color: #17212B; font-family: Overpass, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+  <main style="flex: 1; overflow-y: auto; padding: 22px 20px 100px">
+    <header style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+      <div style="display: flex; align-items: center; gap: 6px">
+        <a href="More.dc.html" aria-label="Back to More" style="width: 40px; height: 40px; margin-left: -10px; display: grid; place-items: center; color: #17212B"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+        <h1 style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Fees</h1>
+      </div>
+      <button onClick="{{openAdd}}" style="min-height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #17212B; color: #FFFFFF; font-size: 14px; font-weight: 800">Add fee</button>
+    </header>
+
+    <section aria-label="Totals" style="margin-top: 16px; padding: 16px; border-radius: 18px; background: #FFF1E8">
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <div>
+          <div style="font-size: 13px; font-weight: 700; color: #7A3E00">December</div>
+          <div class="tnum" style="font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap">{{monthTotal}}</div>
+        </div>
+        <div>
+          <div style="font-size: 13px; font-weight: 700; color: #7A3E00">Next 30 days</div>
+          <div class="tnum" style="font-size: 26px; font-weight: 800; line-height: 1.1; letter-spacing: -0.02em; white-space: nowrap">{{nextTotal}}</div>
+        </div>
+      </div>
+      <div style="display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: #F6CFB3; margin-top: 14px" aria-hidden="true">
+        <span style="{{paidBar}}"></span>
+      </div>
+      <div class="tnum" style="margin-top: 6px; font-size: 13px; color: #7A3E00">{{paidLine}}</div>
+    </section>
+
+    <h2 style="margin: 22px 0 8px; font-size: 19px; font-weight: 800">Due this month</h2>
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{due}}" as="f" hint-placeholder-count="4">
+        <li style="{{f.rowStyle}}">
+          <div style="display: flex; align-items: flex-start; gap: 12px">
+            <div style="flex: none; width: 46px; text-align: center; line-height: 1.05">
+              <span style="display: block; font-size: 12px; font-weight: 700; color: #5A6573">{{f.dow}}</span>
+              <span class="tnum" style="display: block; font-size: 22px; font-weight: 800">{{f.day}}</span>
+            </div>
+            <div style="flex: 1; min-width: 0">
+              <div style="font-weight: 800">{{f.payee}}</div>
+              <div style="font-size: 13px; color: #5A6573">{{f.sub}}</div>
+            </div>
+            <div class="tnum" style="font-weight: 800; white-space: nowrap">{{f.amount}}</div>
+          </div>
+          <sc-if value="{{f.ask}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; align-items: center; gap: 8px; margin: 10px 0 0 58px">
+              <span style="flex: 1; font-size: 14px; font-weight: 700">Did it go through?</span>
+              <button onClick="{{f.no}}" style="min-height: 38px; padding: 0 14px; border-radius: 19px; border: 1.5px solid #D9DDE2; background: #FFFFFF; color: #17212B; font-size: 14px; font-weight: 700">Not yet</button>
+              <button onClick="{{f.pay}}" style="min-height: 38px; padding: 0 14px; border-radius: 19px; border: 0; background: #17212B; color: #FFFFFF; font-size: 14px; font-weight: 800">Yes</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{f.canPay}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; justify-content: flex-end; margin-top: 8px">
+              <button onClick="{{f.pay}}" style="min-height: 38px; padding: 0 16px; border-radius: 19px; border: 0; background: #17212B; color: #FFFFFF; font-size: 14px; font-weight: 800">Mark paid</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{f.isPaid}}" hint-placeholder-val="{{ false }}">
+            <div style="margin: 8px 0 0 58px; font-size: 13px; font-weight: 700; color: #0B6B55">{{f.paidNote}}</div>
+          </sc-if>
+          <sc-if value="{{f.flagged}}" hint-placeholder-val="{{ false }}">
+            <div style="margin: 8px 0 0 58px; font-size: 13px; font-weight: 700; color: #B23A0A">We will ask again tomorrow. Check the school's bill if it still has not gone through.</div>
+          </sc-if>
+        </li>
+      </sc-for>
+    </ul>
+
+    <h2 style="margin: 24px 0 4px; font-size: 19px; font-weight: 800">All fees</h2>
+    <ul style="list-style: none; margin: 0; padding: 0">
+      <sc-for list="{{all}}" as="a" hint-placeholder-count="7">
+        <li style="display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid #ECEEF1">
+          <div style="flex: 1; min-width: 0">
+            <div style="font-weight: 700">{{a.payee}}</div>
+            <div style="font-size: 13px; color: #5A6573">{{a.sub}}</div>
+          </div>
+          <sc-if value="{{a.hasChild}}" hint-placeholder-val="{{ false }}"><span style="{{a.childStyle}}">{{a.child}}</span></sc-if>
+          <span class="tnum" style="font-weight: 700; white-space: nowrap">{{a.amount}}</span>
+        </li>
+      </sc-for>
+    </ul>
+    <p style="margin: 14px 0 0; font-size: 13px; color: #5A6573">Each fee is a repeating event on the Payments calendar, with reminders 3 days and 1 day before.</p>
+  </main>
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 78px; padding-bottom: 14px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #E3E6EA; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Home</a>
+    <a href="Calendar.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Calendar</a>
+    <a href="Tasks.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l2 2 4-4M4 14l2 2 4-4M14 7h7M14 15h7"></path></svg>Tasks</a>
+    <a href="Grocery.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h3l2 11h11l2-8H7"></path><circle cx="10" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle></svg>Grocery</a>
+    <a href="More.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 800; color: #17212B; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+  </nav>
+
+  <sc-if value="{{adding}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(23,33,43,.45); display: flex; flex-direction: column; justify-content: flex-end">
+      <button onClick="{{closeAdd}}" aria-label="Close" style="flex: 1; border: 0; background: transparent"></button>
+      <div role="dialog" aria-label="Add fee" style="background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 26px">
+        <div style="width: 40px; height: 4px; border-radius: 2px; background: #D9DDE2; margin: 0 auto 12px"></div>
+        <h2 style="margin: 0 0 12px; font-size: 20px; font-weight: 800">Add a fee</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <label style="grid-column: span 2; font-size: 13px; font-weight: 700; color: #5A6573">Payee and purpose<span style="display: block; margin-top: 4px; height: 46px; border-radius: 12px; border: 1.5px solid #D9DDE2; padding: 11px 12px; box-sizing: border-box; font-size: 16px; font-weight: 600; color: #17212B">Kumon, Zara's maths</span></label>
+          <label style="font-size: 13px; font-weight: 700; color: #5A6573">Amount<span class="tnum" style="display: block; margin-top: 4px; height: 46px; border-radius: 12px; border: 1.5px solid #D9DDE2; padding: 11px 12px; box-sizing: border-box; font-size: 16px; font-weight: 600; color: #17212B">S$ 185.00</span></label>
+          <label style="font-size: 13px; font-weight: 700; color: #5A6573">Due<span style="display: block; margin-top: 4px; height: 46px; border-radius: 12px; border: 1.5px solid #D9DDE2; padding: 11px 12px; box-sizing: border-box; font-size: 16px; font-weight: 600; color: #17212B">5th, monthly</span></label>
+        </div>
+        <div style="margin-top: 12px; font-size: 13px; font-weight: 700; color: #5A6573">Paid by</div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px">
+          <sc-for list="{{methods}}" as="m" hint-placeholder-count="4"><button onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="{{m.style}}">{{m.name}}</button></sc-for>
+        </div>
+        <p style="margin: 12px 0 0; font-size: 13px; color: #5A6573">{{methodNote}} No account or card numbers are stored.</p>
+        <button onClick="{{closeAdd}}" style="width: 100%; margin-top: 14px; min-height: 50px; border-radius: 25px; border: 0; background: #17212B; color: #FFFFFF; font-size: 16px; font-weight: 800">Save fee</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { paid: {}, flagged: {}, adding: false, method: 'GIRO' }; }
+  renderVals() {
+    const s = this.state;
+    const today = new Date(2026, 11, 10); const end = new Date(2026, 11, 10 + 30);
+    const C = { zara: ['Zara', '#D6336C', '#FCE4EC'], ilyas: ['Ilyas', '#13896F', '#E2F4EF'] };
+    const F = [
+      { id: 'tu', payee: 'Maths tuition', child: 'zara', amt: 320, freq: 'Monthly', method: 'Bank transfer', due: new Date(2026, 11, 1), paidOn: '1 Dec' },
+      { id: 'sf', payee: 'School fees', child: 'ilyas', amt: 13, freq: 'Monthly', method: 'GIRO', auto: true, due: new Date(2026, 11, 9) },
+      { id: 'pi', payee: 'Piano lessons', child: 'zara', amt: 240, freq: 'Monthly', method: 'PayNow', due: new Date(2026, 11, 14) },
+      { id: 'in', payee: 'Home internet', amt: 49.9, freq: 'Monthly', method: 'GIRO', auto: true, due: new Date(2026, 11, 20) },
+      { id: 'sc', payee: 'Student care', child: 'ilyas', amt: 380, freq: 'Monthly', method: 'GIRO', auto: true, due: new Date(2026, 11, 28) },
+      { id: 'sw', payee: 'Swim lessons', child: 'ilyas', amt: 150, freq: 'Termly', method: 'PayNow', due: new Date(2027, 0, 4) },
+      { id: 'ci', payee: 'Car insurance', amt: 1180, freq: 'Yearly', method: 'Card', due: new Date(2027, 0, 23) }
+    ];
+    const money = (n) => 'S$ ' + n.toLocaleString('en-SG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const next = (f) => { const d = new Date(f.due); if (f.freq === 'Monthly') d.setMonth(d.getMonth() + 1); else if (f.freq === 'Yearly') d.setFullYear(d.getFullYear() + 1); else d.setMonth(d.getMonth() + 3); return d; };
+    const isPaid = (f) => !!f.paidOn || !!s.paid[f.id];
+    const dues = []; // every due date of every fee that lands in Dec or the next 30 days
+    F.forEach((f) => { let d = new Date(f.due); let first = true; while (d < new Date(2027, 1, 1)) { dues.push({ f, d, first }); d = next({ ...f, due: d }); first = false; } });
+    const inDec = dues.filter((x) => x.d.getMonth() === 11 && x.d.getFullYear() === 2026);
+    const monthTotal = inDec.reduce((a, x) => a + x.f.amt, 0);
+    const paidSum = inDec.filter((x) => x.first && isPaid(x.f)).reduce((a, x) => a + x.f.amt, 0);
+    const nextTotal = dues.filter((x) => x.d >= today && x.d < end && !(x.first && isPaid(x.f))).reduce((a, x) => a + x.f.amt, 0);
+    const dows = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const due = F.filter((f) => f.due.getMonth() === 11).map((f) => {
+      const p = isPaid(f); const past = f.due <= today;
+      return { payee: f.payee, amount: money(f.amt), dow: dows[f.due.getDay()], day: f.due.getDate(),
+        sub: f.method + (f.auto ? ', auto-debit' : '') + (f.child ? ', ' + C[f.child][0] : ''),
+        ask: !p && f.auto && past && !s.flagged[f.id], canPay: !p && !f.auto, isPaid: p, flagged: !p && !!s.flagged[f.id],
+        paidNote: f.paidOn ? 'Paid ' + f.paidOn + '. Next due 1 Jan.' : 'Paid today. Next due ' + next(f).getDate() + ' ' + ['Jan', 'Feb'][next(f).getMonth()] + ' is on the Payments calendar.',
+        pay: () => this.setState({ paid: { ...s.paid, [f.id]: true } }), no: () => this.setState({ flagged: { ...s.flagged, [f.id]: true } }),
+        rowStyle: 'padding:12px;border-radius:14px;' + (p ? 'background:#F3F4F6;opacity:.75' : f.auto && past ? 'background:#FFF1E8;box-shadow:inset 0 0 0 1.5px #F4B58A' : 'background:#F3F4F6') };
+    });
+    const all = F.map((f) => ({ payee: f.payee, amount: money(f.amt), sub: f.freq + ', ' + f.method, hasChild: !!f.child, child: f.child ? C[f.child][0] : '',
+      childStyle: f.child ? 'flex:none;padding:0 8px;border-radius:9px;font-size:13px;font-weight:700;background:' + C[f.child][2] + ';color:' + C[f.child][1] : '' }));
+    const methods = ['GIRO', 'PayNow', 'Bank transfer', 'Card'].map((m) => ({ name: m, pressed: s.method === m ? 'true' : 'false', pick: () => this.setState({ method: m }),
+      style: 'min-height:40px;padding:0 14px;border-radius:20px;font-size:14px;font-weight:700;' + (s.method === m ? 'border:0;background:#17212B;color:#FFFFFF' : 'border:1.5px solid #D9DDE2;background:#FFFFFF;color:#17212B') }));
+    const notes = { GIRO: 'Auto-debit: we will ask "did it go through?" on the day.', PayNow: 'We will remind you to pay, then ask you to mark it paid.', 'Bank transfer': 'We will remind you to pay, then ask you to mark it paid.', Card: 'We will remind you to pay, then ask you to mark it paid.' };
+    return { monthTotal: money(monthTotal), nextTotal: money(nextTotal), paidLine: money(paidSum) + ' of ' + money(monthTotal) + ' paid this month',
+      paidBar: 'display:block;height:10px;background:#C2410C;transition:width .4s;width:' + Math.round((paidSum / monthTotal) * 100) + '%',
+      due, all, methods, methodNote: notes[s.method], adding: s.adding, openAdd: () => this.setState({ adding: true }), closeAdd: () => this.setState({ adding: false }) };
+  }
+}
+</script>
+</body>
+</html>

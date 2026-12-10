@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wall mode</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.tnum{font-variant-numeric:tabular-nums}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 6px rgba(194,65,12,.25)}50%{box-shadow:0 0 0 14px rgba(194,65,12,0)}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="{{rootStyle}}">
+  <header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 24px">
+    <div>
+      <div style="font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -0.02em">Thursday 10 December</div>
+      <div style="{{subStyle}}">School holidays. Dinner at Nana's tonight.</div>
+    </div>
+    <div class="tnum" style="font-size: 96px; font-weight: 800; line-height: .85; letter-spacing: -0.04em">{{clock}}</div>
+  </header>
+
+  <section aria-label="Today's line" style="position: relative; height: 230px; margin-top: 26px">
+    <span style="{{trackStyle}}"></span>
+    <sc-for list="{{segs}}" as="g" hint-placeholder-count="5"><span style="{{g.style}}"></span></sc-for>
+    <sc-for list="{{stops}}" as="e" hint-placeholder-count="5">
+      <div style="{{e.wrap}}">
+        <span style="{{e.dot}}"></span>
+        <div style="{{e.label}}">
+          <div class="tnum" style="font-size: 22px; font-weight: 800">{{e.time}}</div>
+          <div style="font-size: 24px; font-weight: 700; line-height: 1.15">{{e.title}}</div>
+          <div style="{{e.whoStyle}}">{{e.who}}</div>
+        </div>
+      </div>
+    </sc-for>
+    <div style="{{nowWrap}}"><span style="{{nowDot}}"></span></div>
+      </section>
+
+  <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 22px; flex: 1; min-height: 0">
+    <section style="{{panel}}">
+      <h2 style="margin: 0 0 10px; font-size: 24px; font-weight: 800">To do today</h2>
+      <div style="{{overdue}}">Overdue: Return Zara's CCA form<span style="display: block; font-size: 17px; font-weight: 600; opacity: .85">Haja, since Wednesday</span></div>
+      <div style="font-size: 22px; font-weight: 700; margin-top: 12px">Book aircon servicing<span style="display: block; font-size: 17px; font-weight: 600; opacity: .7">Haja, 5:00 pm</span></div>
+      <div style="font-size: 22px; font-weight: 700; margin-top: 10px">Swim goggles for Ilyas<span style="display: block; font-size: 17px; font-weight: 600; opacity: .7">Mira, 6:00 pm</span></div>
+    </section>
+    <section style="{{panel}}">
+      <h2 style="margin: 0 0 10px; font-size: 24px; font-weight: 800">Deadlines</h2>
+      <div style="display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: baseline; gap: 14px"><span class="tnum" style="flex: 0 0 64px; font-size: 48px; font-weight: 800; line-height: 1">6</span><span style="font-size: 22px; font-weight: 700; line-height: 1.15">days to order P5 and P3 books</span></div>
+        <div style="display: flex; align-items: baseline; gap: 14px"><span class="tnum" style="flex: 0 0 64px; font-size: 48px; font-weight: 800; line-height: 1">13</span><span style="font-size: 22px; font-weight: 700; line-height: 1.15">days to renew road tax</span></div>
+        <div style="display: flex; align-items: baseline; gap: 14px"><span class="tnum" style="flex: 0 0 64px; font-size: 48px; font-weight: 800; line-height: 1">21</span><span style="font-size: 22px; font-weight: 700; line-height: 1.15">days for the student care form</span></div>
+      </div>
+    </section>
+    <section style="{{panel}}">
+      <h2 style="margin: 0 0 10px; font-size: 24px; font-weight: 800">Coming up</h2>
+      <div style="font-size: 22px; font-weight: 700">Piano fee, S$ 240<span style="display: block; font-size: 17px; font-weight: 600; opacity: .7">PayNow, Mon 14 Dec</span></div>
+      <div style="font-size: 22px; font-weight: 700; margin-top: 10px">Ilyas, swim stage 3 test<span style="display: block; font-size: 17px; font-weight: 600; opacity: .7">Sat 19 Dec</span></div>
+      <div style="{{trip}}"><span class="tnum" style="font-size: 48px; font-weight: 800; line-height: 1">10</span><span style="font-size: 22px; font-weight: 700; line-height: 1.15">days to Penang</span></div>
+    </section>
+  </div>
+  <div style="{{footStyle}}">Updated {{clock}}. Refreshes every 5 minutes. Sample data.</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"night":{"editor":"boolean","default":false},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { now: new Date() }; }
+  componentDidMount() { this.timer = setInterval(() => this.setState({ now: new Date() }), 30000); }
+  componentWillUnmount() { clearInterval(this.timer); }
+  renderVals() {
+    const night = !!this.props.night;
+    const ink = night ? '#C9D2DC' : '#17212B'; const bg = night ? '#0E1823' : '#FFFFFF';
+    const M = { haja: ['Haja', '#2B59C3', '#6F9BFF'], mira: ['Mira', '#8A3FB8', '#C38BEA'], zara: ['Zara', '#D6336C', '#FF7FA6'], ilyas: ['Ilyas', '#13896F', '#4FD1AE'], all: ['Everyone', '#17212B', '#C9D2DC'] };
+    const col = (id) => M[id][night ? 2 : 1];
+    const E = [[7.75, '7:45', 'Swim camp', 'ilyas', 'Ilyas'], [10.5, '10:30', 'Dentist', 'haja', 'Haja'], [14, '2:00 pm', 'Piano lesson', 'zara', 'Zara'], [16.5, '4:30 pm', 'Collect Ilyas', 'mira', 'Mira + Ilyas'], [19.5, '7:30 pm', "Dinner at Nana's", 'all', 'Everyone']];
+    const pos = (h) => Math.max(0, Math.min(100, ((h - 6) / 16) * 100));
+    const TOP = 112;
+    const segs = E.map((e, i) => { const a = pos(e[0]); const b = i < E.length - 1 ? pos(E[i + 1][0]) : pos(21.5);
+      return { style: 'position:absolute;top:' + (TOP - 5) + 'px;height:10px;border-radius:5px;left:' + a + '%;width:' + (b - a) + '%;background:' + col(e[3]) }; });
+    const stops = E.map((e, i) => { const up = i % 2 === 0; const shared = e[3] === 'all';
+      return { time: e[1], title: e[2], who: e[4],
+        wrap: 'position:absolute;top:0;bottom:0;left:' + pos(e[0]) + '%;width:0',
+        dot: 'position:absolute;top:' + (TOP - (shared ? 18 : 14)) + 'px;left:' + (shared ? -22 : -14) + 'px;width:' + (shared ? 44 : 28) + 'px;height:' + (shared ? 36 : 28) + 'px;border-radius:18px;box-sizing:border-box;background:' + bg + ';border:6px solid ' + col(e[3]),
+        label: 'position:absolute;left:-14px;width:220px;' + (up ? 'bottom:' + (230 - TOP + 26) + 'px' : 'top:' + (TOP + 26) + 'px'),
+        whoStyle: 'font-size:17px;font-weight:700;color:' + col(e[3]) };
+    });
+    const n = this.state.now; const h = n.getHours() + n.getMinutes() / 60;
+    const clock = n.toLocaleTimeString('en-SG', { hour: 'numeric', minute: '2-digit' });
+    const panelBg = night ? '#152230' : '#F3F4F6';
+    return {
+      clock, segs, stops,
+      rootStyle: 'width:1280px;height:800px;box-sizing:border-box;padding:40px 50px 28px;display:flex;flex-direction:column;overflow:hidden;font-family:Overpass,"Segoe UI",system-ui,sans-serif;transition:background .6s,color .6s;background:' + bg + ';color:' + ink,
+      subStyle: 'margin-top:10px;font-size:24px;font-weight:600;color:' + (night ? '#8796A5' : '#5A6573'),
+      trackStyle: 'position:absolute;left:0;right:0;top:' + (TOP - 3) + 'px;height:6px;border-radius:3px;background:' + (night ? '#24313F' : '#E3E6EA'),
+      nowWrap: 'position:absolute;top:0;bottom:0;width:0;left:' + pos(h) + '%;display:' + (h >= 6 && h <= 22 ? 'block' : 'none'),
+      nowDot: 'position:absolute;top:' + (TOP - 9) + 'px;left:-9px;width:18px;height:18px;border-radius:9px;background:#E8590C;animation:pulse 2.4s infinite',
+      nowLabel: 'position:absolute;top:' + (TOP + 16) + 'px;left:-20px;width:40px;text-align:center;font-size:15px;font-weight:800;color:#E8590C',
+      hoursStyle: 'position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;font-size:15px;font-weight:600;color:' + (night ? '#6B7A89' : '#8A939E'),
+      panel: 'border-radius:22px;padding:22px 24px;overflow:hidden;background:' + panelBg,
+      overdue: 'font-size:22px;font-weight:800;padding:12px 14px;border-radius:14px;background:' + (night ? '#3A1F12' : '#FFF1E8') + ';color:' + (night ? '#FFB38A' : '#B23A0A'),
+      trip: 'display:flex;align-items:baseline;gap:12px;margin-top:14px;padding:12px 14px;border-radius:14px;color:#FFFFFF;background:' + (night ? '#1E3F8A' : '#2B59C3'),
+      footStyle: 'margin-top:14px;font-size:14px;color:' + (night ? '#6B7A89' : '#8A939E')
+    };
+  }
+}
+</script>
+</body>
+</html>

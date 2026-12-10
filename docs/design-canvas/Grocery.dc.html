@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grocery</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B59C3}a:hover{color:#1d3f8f}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2B59C3;outline-offset:2px}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+@keyframes arrive{from{background:#F2E8F8}to{background:#FFFFFF}}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF; color: #17212B; font-family: Overpass, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+  <main style="flex: 1; overflow-y: auto; padding: 22px 20px 100px">
+    <header style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+      <h1 style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Grocery</h1>
+      <span role="status" style="display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 18px; background: #F2E8F8; color: #5E2A7E; font-size: 13px; font-weight: 700">
+        <span style="width: 24px; height: 24px; border-radius: 12px; background: #8A3FB8; color: #FFFFFF; display: grid; place-items: center; font-size: 12px; font-weight: 800">M</span>{{presence}}
+      </span>
+    </header>
+
+    <form onSubmit="{{add}}" style="display: flex; gap: 8px; margin-top: 16px">
+      <label for="new-item" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Add an item</label>
+      <input id="new-item" value="{{draft}}" onChange="{{type}}" placeholder="Add an item, e.g. 2 x milk" autocomplete="off" style="flex: 1; min-width: 0; height: 48px; padding: 0 14px; border-radius: 14px; border: 1.5px solid #D9DDE2; font-size: 16px; color: #17212B; background: #FFFFFF">
+      <button type="submit" style="flex: none; height: 48px; padding: 0 18px; border-radius: 14px; border: 0; background: #17212B; color: #FFFFFF; font-size: 15px; font-weight: 800">Add</button>
+    </form>
+
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+      <section style="margin-top: 18px">
+        <h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 800; color: #5A6573">{{g.name}}</h2>
+        <ul style="list-style: none; margin: 0; padding: 0">
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+            <li style="{{it.rowStyle}}">
+              <button onClick="{{it.tick}}" aria-label="{{it.label}}" style="flex: none; width: 28px; height: 28px; border-radius: 14px; border: 2px solid #8A939E; background: #FFFFFF; padding: 0"></button>
+              <span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600">{{it.name}}</span>
+              <span style="font-size: 14px; color: #5A6573; white-space: nowrap">{{it.qty}}</span>
+              <span style="{{it.byStyle}}" aria-label="{{it.byName}}">{{it.by}}</span>
+            </li>
+          </sc-for>
+        </ul>
+      </section>
+    </sc-for>
+    <sc-if value="{{allDone}}" hint-placeholder-val="{{ false }}">
+      <p style="margin: 28px 0 0; text-align: center; font-size: 16px; font-weight: 700">Everything is in the trolley.</p>
+    </sc-if>
+
+    <section aria-labelledby="h-recent" style="margin-top: 26px; padding-top: 14px; border-top: 1px solid #E3E6EA">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+        <h2 id="h-recent" style="margin: 0; font-size: 19px; font-weight: 800">Recent</h2>
+        <sc-if value="{{hasChecked}}" hint-placeholder-val="{{ true }}">
+          <button onClick="{{clear}}" style="min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1.5px solid #D9DDE2; background: #FFFFFF; color: #17212B; font-size: 14px; font-weight: 700">Clear checked</button>
+        </sc-if>
+      </div>
+      <p style="margin: 2px 0 10px; font-size: 14px; color: #5A6573">Tap to put it back on the list.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <sc-for list="{{recent}}" as="r" hint-placeholder-count="6">
+          <button onClick="{{r.readd}}" style="{{r.style}}">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>{{r.name}}
+          </button>
+        </sc-for>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 78px; padding-bottom: 14px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #E3E6EA; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Home</a>
+    <a href="Calendar.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Calendar</a>
+    <a href="Tasks.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l2 2 4-4M4 14l2 2 4-4M14 7h7M14 15h7"></path></svg>Tasks</a>
+    <a href="Grocery.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 800; color: #17212B; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 4h3l2 11h11l2-8H7"></path><circle cx="10" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle></svg>Grocery</a>
+    <a href="More.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { draft: '', n: 100, presence: 'Mira is on the list', items: [
+      { id: 1, name: 'Bananas', qty: '1 bunch', cat: 'Produce', by: 'haja' },
+      { id: 2, name: 'Kai lan', qty: '2 packs', cat: 'Produce', by: 'mira' },
+      { id: 3, name: 'Fresh milk', qty: '2 L', cat: 'Dairy and eggs', by: 'mira', usual: true },
+      { id: 4, name: 'Greek yoghurt', qty: '1 tub', cat: 'Dairy and eggs', by: 'haja' },
+      { id: 5, name: 'Wholemeal bread', qty: '1 loaf', cat: 'Bakery', by: 'haja', usual: true },
+      { id: 6, name: 'Dishwashing liquid', qty: '1', cat: 'Household', by: 'mira' },
+      { id: 7, name: 'Kitchen towels', qty: '6 rolls', cat: 'Household', by: 'haja' }
+    ], checked: [
+      { id: 8, name: 'Jasmine rice', cat: 'Pantry', by: 'mira', usual: true },
+      { id: 9, name: 'Tomatoes', cat: 'Produce', by: 'haja' },
+      { id: 10, name: 'Cheddar', cat: 'Dairy and eggs', by: 'mira' }
+    ] };
+  }
+  componentDidMount() {
+    this.t1 = setTimeout(() => this.setState((s) => ({ presence: 'Mira added eggs', items: s.items.concat({ id: 50, name: 'Eggs', qty: '1 tray', cat: 'Dairy and eggs', by: 'mira', fresh: true }) })), 3500);
+    this.t2 = setTimeout(() => this.setState((s) => { const it = s.items.find((x) => x.id === 2); return it ? { presence: 'Mira ticked kai lan', items: s.items.filter((x) => x.id !== 2), checked: [it].concat(s.checked) } : null; }), 8000);
+  }
+  componentWillUnmount() { clearTimeout(this.t1); clearTimeout(this.t2); }
+  guess(name) {
+    const n = name.toLowerCase();
+    if (/milk|egg|cheese|yog|butter/.test(n)) return 'Dairy and eggs';
+    if (/apple|banana|kai|veg|onion|tomato|fruit|potato|carrot/.test(n)) return 'Produce';
+    if (/bread|bun|cake/.test(n)) return 'Bakery';
+    if (/soap|towel|tissue|detergent|liquid|bag/.test(n)) return 'Household';
+    return 'Pantry';
+  }
+  renderVals() {
+    const s = this.state;
+    const M = { haja: ['Haja', '#2B59C3'], mira: ['Mira', '#8A3FB8'] };
+    const order = ['Produce', 'Dairy and eggs', 'Bakery', 'Pantry', 'Household'];
+    const groups = order.map((cat) => ({ name: cat, items: s.items.filter((i) => i.cat === cat).map((i) => ({
+      name: i.name, qty: i.qty, by: M[i.by][0][0], byName: 'Added by ' + M[i.by][0], label: 'Tick off ' + i.name,
+      tick: () => this.setState((st) => ({ items: st.items.filter((x) => x.id !== i.id), checked: [{ ...i, fresh: false }].concat(st.checked) })),
+      rowStyle: 'display:flex;align-items:center;gap:12px;min-height:52px;padding:0 4px;border-bottom:1px solid #ECEEF1;' + (i.fresh ? 'animation:arrive 2.4s ease-out' : ''),
+      byStyle: 'flex:none;width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font-size:11px;font-weight:800;color:#FFFFFF;background:' + M[i.by][1]
+    })) })).filter((g) => g.items.length);
+    const seen = {};
+    const recent = s.checked.filter((c) => (seen[c.name] ? false : (seen[c.name] = true))).map((c) => ({ name: c.name,
+      readd: () => this.setState((st) => ({ checked: st.checked.filter((x) => x.id !== c.id), items: st.items.concat({ ...c, qty: c.qty || '1', by: 'haja', fresh: false }) })),
+      style: 'display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:20px;font-size:14px;font-weight:700;' + (c.usual ? 'border:0;background:#17212B;color:#FFFFFF' : 'border:1.5px solid #D9DDE2;background:#FFFFFF;color:#17212B') }));
+    return { groups, recent, allDone: s.items.length === 0, hasChecked: s.checked.length > 0, presence: s.presence, draft: s.draft,
+      type: (e) => this.setState({ draft: e.target.value }),
+      add: (e) => { e.preventDefault(); const v = s.draft.trim(); if (!v) return; const m = v.match(/^(\d+\s*x?)\s+(.*)$/i); const name = m ? m[2] : v; this.setState((st) => ({ draft: '', n: st.n + 1, items: st.items.concat({ id: st.n + 1, name: name.charAt(0).toUpperCase() + name.slice(1), qty: m ? m[1].replace(/\s*x$/i, '') : '1', cat: this.guess(name), by: 'haja' }) })); },
+      clear: () => this.setState((st) => ({ checked: st.checked.filter((c) => c.usual) })) };
+  }
+}
+</script>
+</body>
+</html>

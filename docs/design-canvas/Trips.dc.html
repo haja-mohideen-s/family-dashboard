@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Trips</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2B59C3}a:hover{color:#1d3f8f}
+button,input{font-family:inherit}
+button{cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2B59C3;outline-offset:2px}
+.tnum{font-variant-numeric:tabular-nums}
+*{scrollbar-width:none}*::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF; color: #17212B; font-family: Overpass, 'Segoe UI', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+  <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+    <main style="flex: 1; overflow-y: auto; padding: 22px 20px 100px">
+      <header style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 6px">
+          <a href="More.dc.html" aria-label="Back to More" style="width: 40px; height: 40px; margin-left: -10px; display: grid; place-items: center; color: #17212B"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+          <h1 style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Trips</h1>
+        </div>
+        <button onClick="{{openAdd}}" style="min-height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #17212B; color: #FFFFFF; font-size: 14px; font-weight: 800">Add trip</button>
+      </header>
+
+      <button onClick="{{openPenang}}" style="display: block; width: 100%; margin-top: 16px; padding: 18px; border: 0; border-radius: 20px; background: #2B59C3; color: #FFFFFF; text-align: left">
+        <span style="display: flex; justify-content: space-between; align-items: baseline; gap: 10px">
+          <span style="font-size: 13px; font-weight: 700; opacity: .85">Booked, Sun 20 to Thu 24 Dec</span>
+          <span style="font-size: 13px; font-weight: 700; opacity: .85">4 nights</span>
+        </span>
+        <span style="display: block; margin-top: 6px; font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -0.02em">Penang</span>
+        <span style="display: flex; align-items: baseline; gap: 6px; margin-top: 14px"><span class="tnum" style="font-size: 44px; font-weight: 800; line-height: .9">10</span><span style="font-size: 16px; font-weight: 700">days to go</span></span>
+        <span style="display: block; height: 6px; border-radius: 3px; background: rgba(255,255,255,.3); margin-top: 14px"><span style="{{prepBar}}"></span></span>
+        <span style="display: block; margin-top: 6px; font-size: 13px; font-weight: 600">{{prepLine}}</span>
+      </button>
+
+      <h2 style="margin: 22px 0 6px; font-size: 19px; font-weight: 800">Ideas</h2>
+      <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+        <li style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: #F3F4F6"><span style="flex: 1"><span style="display: block; font-weight: 800">Hokkaido</span><span style="display: block; font-size: 13px; color: #5A6573">June holidays 2027, idea</span></span><span class="tnum" style="font-size: 13px; font-weight: 700; color: #5A6573">S$ 9,000</span></li>
+        <li style="display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: #F3F4F6"><span style="flex: 1"><span style="display: block; font-weight: 800">Bintan</span><span style="display: block; font-size: 13px; color: #5A6573">September holidays 2027, planning</span></span><span class="tnum" style="font-size: 13px; font-weight: 700; color: #5A6573">S$ 1,600</span></li>
+      </ul>
+      <h2 style="margin: 22px 0 6px; font-size: 19px; font-weight: 800">Past</h2>
+      <ul style="list-style: none; margin: 0; padding: 0">
+        <li style="display: flex; justify-content: space-between; gap: 12px; min-height: 48px; align-items: center; border-bottom: 1px solid #ECEEF1"><span style="font-weight: 700">Melaka</span><span style="font-size: 14px; color: #5A6573">Sep 2026</span></li>
+        <li style="display: flex; justify-content: space-between; gap: 12px; min-height: 48px; align-items: center; border-bottom: 1px solid #ECEEF1"><span style="font-weight: 700">Perth</span><span style="font-size: 14px; color: #5A6573">Jun 2026</span></li>
+      </ul>
+    </main>
+  </sc-if>
+
+  <sc-if value="{{isDetail}}" hint-placeholder-val="{{ false }}">
+    <main style="flex: 1; overflow-y: auto; padding: 22px 20px 100px">
+      <div style="display: flex; align-items: center; gap: 6px">
+        <button onClick="{{back}}" aria-label="Back to trips" style="width: 40px; height: 40px; margin-left: -10px; border: 0; background: transparent; color: #17212B; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
+        <h1 style="margin: 0; font-size: 30px; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em">Penang</h1>
+      </div>
+      <p style="margin: 4px 0 0; color: #5A6573; font-size: 14px">Sun 20 to Thu 24 Dec. Haja, Mira, Zara and Ilyas. On the Family calendar.</p>
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px">
+        <div style="padding: 12px; border-radius: 14px; background: #EAF0FB"><div style="font-size: 13px; font-weight: 700; color: #23468F">Booked so far</div><div class="tnum" style="font-size: 22px; font-weight: 800">S$ 1,990</div></div>
+        <div style="padding: 12px; border-radius: 14px; background: #F3F4F6"><div style="font-size: 13px; font-weight: 700; color: #5A6573">Budget</div><div class="tnum" style="font-size: 22px; font-weight: 800">S$ 2,600</div></div>
+      </div>
+      <div role="tablist" aria-label="Trip details" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 16px; padding: 4px; border-radius: 14px; background: #F3F4F6">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button role="tab" aria-selected="{{t.selected}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.name}}</button></sc-for>
+      </div>
+      <sc-if value="{{tabBookings}}" hint-placeholder-val="{{ true }}">
+        <ul style="list-style: none; margin: 10px 0 0; padding: 0">
+          <li style="display: flex; gap: 12px; align-items: center; min-height: 60px; border-bottom: 1px solid #ECEEF1"><span style="flex: 1"><span style="display: block; font-weight: 800">Flights, Scoot</span><span style="display: block; font-size: 13px; color: #5A6573">Sun 20 Dec, 8:10 am. Seats together.</span></span><span class="tnum" style="font-weight: 700">S$ 960</span></li>
+          <li style="display: flex; gap: 12px; align-items: center; min-height: 60px; border-bottom: 1px solid #ECEEF1"><span style="flex: 1"><span style="display: block; font-weight: 800">Hotel, Gurney Drive</span><span style="display: block; font-size: 13px; color: #5A6573">4 nights, family room, breakfast</span></span><span class="tnum" style="font-weight: 700">S$ 880</span></li>
+          <li style="display: flex; gap: 12px; align-items: center; min-height: 60px; border-bottom: 1px solid #ECEEF1"><span style="flex: 1"><span style="display: block; font-weight: 800">Escape theme park</span><span style="display: block; font-size: 13px; color: #5A6573">Tue 22 Dec, 4 tickets</span></span><span class="tnum" style="font-weight: 700">S$ 150</span></li>
+        </ul>
+      </sc-if>
+      <sc-if value="{{tabPacking}}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 10px 0 4px; font-size: 13px; color: #5A6573">Copied from your packing template. Changes here stay with this trip.</p>
+        <ul style="list-style: none; margin: 0; padding: 0">
+          <sc-for list="{{packing}}" as="p" hint-placeholder-count="6">
+            <li><button onClick="{{p.tick}}" aria-pressed="{{p.pressed}}" style="width: 100%; min-height: 48px; display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid #ECEEF1; background: transparent; padding: 0; text-align: left; color: #17212B; font-size: 15px">
+              <span style="{{p.box}}"><sc-if value="{{p.done}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></span>
+              <span style="{{p.text}}">{{p.name}}</span>
+            </button></li>
+          </sc-for>
+        </ul>
+      </sc-if>
+      <sc-if value="{{tabTasks}}" hint-placeholder-val="{{ false }}">
+        <ul style="list-style: none; margin: 10px 0 0; padding: 0">
+          <sc-for list="{{pre}}" as="p" hint-placeholder-count="4">
+            <li><button onClick="{{p.tick}}" aria-pressed="{{p.pressed}}" style="width: 100%; min-height: 56px; display: flex; align-items: center; gap: 12px; border: 0; border-bottom: 1px solid #ECEEF1; background: transparent; padding: 0; text-align: left; color: #17212B; font-size: 15px">
+              <span style="{{p.box}}"><sc-if value="{{p.done}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg></sc-if></span>
+              <span style="flex: 1"><span style="{{p.text}}">{{p.name}}</span><span style="display: block; font-size: 13px; color: #5A6573">{{p.meta}}</span></span>
+            </button></li>
+          </sc-for>
+        </ul>
+      </sc-if>
+    </main>
+  </sc-if>
+  <nav aria-label="Main" style="position: absolute; left: 0; right: 0; bottom: 0; height: 78px; padding-bottom: 14px; box-sizing: border-box; background: #FFFFFF; border-top: 1px solid #E3E6EA; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr))">
+    <a href="Main.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"></path></svg>Home</a>
+    <a href="Calendar.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>Calendar</a>
+    <a href="Tasks.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6l2 2 4-4M4 14l2 2 4-4M14 7h7M14 15h7"></path></svg>Tasks</a>
+    <a href="Grocery.dc.html" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: #5A6573; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4h3l2 11h11l2-8H7"></path><circle cx="10" cy="20" r="1.5"></circle><circle cx="18" cy="20" r="1.5"></circle></svg>Grocery</a>
+    <a href="More.dc.html" aria-current="page" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 800; color: #17212B; text-decoration: none"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+  </nav>
+
+  <sc-if value="{{adding}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(23,33,43,.45); display: flex; flex-direction: column; justify-content: flex-end">
+      <button onClick="{{closeAdd}}" aria-label="Close" style="flex: 1; border: 0; background: transparent"></button>
+      <div role="dialog" aria-label="Pick trip dates" style="background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 10px 20px 24px">
+        <div style="width: 40px; height: 4px; border-radius: 2px; background: #D9DDE2; margin: 0 auto 12px"></div>
+        <h2 style="margin: 0; font-size: 20px; font-weight: 800">Hokkaido: pick dates</h2>
+        <p style="margin: 2px 0 10px; font-size: 14px; color: #5A6573">June 2027. Shaded days are school holidays. Tap a start, then an end.</p>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); font-size: 12px; font-weight: 700; color: #5A6573; text-align: center"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 4px; margin-top: 4px">
+          <sc-for list="{{cells}}" as="c" hint-placeholder-count="35"><button onClick="{{c.pick}}" aria-label="{{c.label}}" aria-pressed="{{c.pressed}}" style="{{c.style}}">{{c.num}}</button></sc-for>
+        </div>
+        <div role="status" style="{{verdictStyle}}">{{verdict}}</div>
+        <button onClick="{{closeAdd}}" style="width: 100%; margin-top: 12px; min-height: 50px; border-radius: 25px; border: 0; background: #17212B; color: #FFFFFF; font-size: 16px; font-weight: 800">Save trip</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'list', tab: 'packing', adding: false, a: 7, b: 13, pack: { 1: true, 4: true }, pre: { 2: true } }; }
+  renderVals() {
+    const s = this.state;
+    const box = (d, c) => 'flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;' + (d ? 'background:' + c : 'border:2px solid #8A939E;box-sizing:border-box');
+    const txt = (d) => 'display:block;font-weight:600;' + (d ? 'color:#6B7480;text-decoration:line-through' : '');
+    const P = ['Passports', 'Swimwear for four', 'Chargers and adaptor', 'Sunscreen', "Ilyas's inhaler", 'Light jackets for the plane', 'Snacks for the flight', 'MYR cash'];
+    const packing = P.map((name, i) => { const d = !!s.pack[i]; return { name, done: d, pressed: String(d), box: box(d, '#2B59C3'), text: txt(d), tick: () => this.setState({ pack: { ...s.pack, [i]: !d } }) }; });
+    const R = [['Check passport validity, 6 months', 'Haja, Fri 18 Dec'], ['Buy travel insurance', 'Mira, Tue 15 Dec'], ['Book airport taxi', 'Haja, done Mon'], ['Ask neighbour to collect parcels', 'Mira, Sat 19 Dec']];
+    const pre = R.map(([name, meta], i) => { const d = !!s.pre[i]; return { name, meta, done: d, pressed: String(d), box: box(d, '#2B59C3'), text: txt(d), tick: () => this.setState({ pre: { ...s.pre, [i]: !d } }) }; });
+    const doneCount = packing.filter((x) => x.done).length + pre.filter((x) => x.done).length; const total = P.length + R.length;
+    const tabs = [['bookings', 'Bookings'], ['packing', 'Packing'], ['tasks', 'Pre-trip']].map(([id, name]) => ({ name, selected: String(s.tab === id), pick: () => this.setState({ tab: id }),
+      style: 'min-height:42px;border:0;border-radius:10px;font-size:14px;font-weight:700;' + (s.tab === id ? 'background:#FFFFFF;color:#17212B;box-shadow:0 1px 3px rgba(23,33,43,.18)' : 'background:transparent;color:#5A6573') }));
+    // June 2027 grid from Mon 31 May. School holidays: Sat 29 May to Sun 27 Jun. Term III starts Mon 28 Jun.
+    const lo = Math.min(s.a, s.b ?? s.a); const hi = Math.max(s.a, s.b ?? s.a);
+    const cells = []; let schoolDays = 0;
+    for (let i = 0; i < 35; i++) {
+      const day = i; // 0 = 31 May, 1 = 1 Jun ... 30 = 30 Jun, 31.. = Jul
+      const label = i === 0 ? '31 May' : i <= 30 ? i + ' Jun' : (i - 30) + ' Jul';
+      const num = i === 0 ? 31 : i <= 30 ? i : i - 30;
+      const hol = i <= 27; const weekend = i % 7 >= 5; const inRange = day >= lo && day <= hi; const edge = day === lo || day === hi;
+      if (inRange && !hol && !weekend) schoolDays++;
+      cells.push({ num, label: label + (hol ? ', school holiday' : ''), pressed: String(inRange),
+        pick: () => this.setState(s.b === null ? { b: day } : { a: day, b: null }),
+        style: 'height:40px;border:0;padding:0;font-size:15px;font-weight:' + (edge ? 800 : 600) + ';color:' + (edge ? '#FFFFFF' : i > 30 ? '#8A939E' : '#17212B') + ';background:' + (edge ? '#2B59C3' : inRange ? '#C9D8F5' : hol ? '#FFF4E5' : 'transparent') + ';border-radius:' + (edge ? '20px' : inRange ? '0' : '8px') });
+    }
+    const nights = hi - lo;
+    const ok = schoolDays === 0;
+    return { isList: s.view === 'list', isDetail: s.view === 'detail', tabs, tabBookings: s.tab === 'bookings', tabPacking: s.tab === 'packing', tabTasks: s.tab === 'tasks',
+      packing, pre, prepLine: doneCount + ' of ' + total + ' packing and pre-trip items done',
+      prepBar: 'display:block;height:6px;border-radius:3px;background:#FFFFFF;width:' + Math.round((doneCount / total) * 100) + '%',
+      openPenang: () => this.setState({ view: 'detail' }), back: () => this.setState({ view: 'list' }),
+      adding: s.adding, openAdd: () => this.setState({ adding: true }), closeAdd: () => this.setState({ adding: false }), cells,
+      verdict: s.b === null ? 'Now tap the last day.' : ok ? nights + ' nights, all inside the June holidays.' : nights + ' nights. This misses ' + schoolDays + ' school day' + (schoolDays > 1 ? 's' : '') + '.',
+      verdictStyle: 'margin-top:10px;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:700;' + (s.b === null ? 'background:#F3F4F6;color:#17212B' : ok ? 'background:#E2F4EF;color:#0B5E4B' : 'background:#FFF1E8;color:#B23A0A') };
+  }
+}
+</script>
+</body>
+</html>
