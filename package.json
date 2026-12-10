@@ -1,0 +1,34 @@
+{
+  "name": "family-dashboard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --var DEMO_MODE:true",
+    "dev:ui": "vite dev",
+    "build": "vite build",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p worker/tsconfig.json --noEmit",
+    "test": "vitest run",
+    "e2e": "node tests/e2e/smoke.cjs",
+    "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy",
+    "backup": "wrangler d1 export DB --remote --output=backup-$(date +%Y%m%d).sql"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "@sveltejs/adapter-static": "^4.0.1",
+    "@sveltejs/kit": "^3.5.2",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  },
+  "dependencies": {
+    "hono": "^4.13.24"
+  },
+  "imports": {
+    "#lib/*": "./src/lib/*"
+  }
+}

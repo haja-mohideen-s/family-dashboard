@@ -1,0 +1,34 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "family-dashboard",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-06-01",
+	"assets": {
+		"directory": "build",
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		// The API and sign-in routes run in the Worker; everything else is a static file.
+		"run_worker_first": ["/api/*", "/auth/*"]
+	},
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "family-dashboard",
+			// Replace with the id printed by `npx wrangler d1 create family-dashboard`.
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	"triggers": { "crons": ["*/15 * * * *"] },
+	"vars": {
+		// "true" runs with a sample family and a calendar kept in D1, with no Google account.
+		"DEMO_MODE": "false",
+		"FAMILY_CALENDAR_ID": "",
+		"SCHOOL_CALENDAR_ID": "",
+		"PAYMENTS_CALENDAR_ID": "",
+		"HOLIDAYS_CALENDAR_ID": "en.singapore#holiday@group.v.calendar.google.com"
+	},
+	"observability": { "enabled": true }
+	// Secrets (set with `npx wrangler secret put NAME`): GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+	// GOOGLE_SERVICE_ACCOUNT_JSON, SESSION_SECRET, ADMIN_EMAIL.
+}

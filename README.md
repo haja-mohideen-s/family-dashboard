@@ -7,136 +7,184 @@ holds every date; the app holds the lists.
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md): stack, data model, jobs, phases and tests
 - [Design](docs/DESIGN.md): the visual system and a link to the interactive screens
 
-Stack: ASP.NET Core and Blazor (.NET 10, interactive server) installable as a PWA, SQLite with
-EF Core, Google Calendar via a service account, Google sign-in for the two adults, Gemini for
-school circulars, Telegram for reminders. One small container.
+Stack, all on the Cloudflare free plan:
+
+- **SvelteKit** (Svelte 5) built as a static single-page app and installable as a PWA, served as Worker static assets.
+- **A Cloudflare Worker** (Hono) for the API, Google sign-in and a 15-minute Cron Trigger.
+- **D1** (SQLite) for the lists.
+- **Google Calendar** via a service account for every date.
+
+There is no always-on server and no open connection. The two phones keep the grocery list and tasks
+in step by checking a small changes feed every 5 seconds while the app is on screen.
+
+| Phone | Wall tablet |
+| --- | --- |
+| ![Home](docs/screenshots/home.png) | ![Wall](docs/screenshots/wall.png) |
 
 ## Try it in demo mode
 
-Demo mode uses a sample family, an in-memory calendar, a canned circular reader and log-only
-reminders. Nothing leaves the machine. You need the [.NET 10 SDK](https://dotnet.microsoft.com/download).
+Demo mode uses a sample family and keeps a sample calendar in the local database. It needs no
+Google or Cloudflare account. You need Node.js 22 or later.
 
 ```bash
-dotnet run --project src/FamilyDashboard.Web
+npm install
 ```
 
-Open the URL it prints (http://localhost:5071) and pick "Continue as Haja" or "Continue as Mira".
-Open it in a second browser as the other adult to watch the grocery list and tasks sync live.
-`appsettings.Development.json` turns demo mode on; the demo database is rebuilt at each start.
+```bash
+npm run dev
+```
 
-Run the tests:
+Open http://localhost:8787 and pick "Continue as Haja" or "Continue as Mira". Open it in a second
+browser as the other adult to watch the grocery list and tasks sync. The demo data is created on the
+first request; delete `.wrangler/state` to start again.
+
+Checks and tests:
 
 ```bash
-dotnet test
+npm run check
+```
+
+```bash
+npm test
+```
+
+The end-to-end smoke test runs against `npm run dev` and needs Playwright
+(`npm i -D playwright && npx playwright install chromium`):
+
+```bash
+npm run e2e
 ```
 
 ## What is in the box
 
 | Screen | What it does |
 | --- | --- |
-| Home | Today as a transit line (each event a station in its owner's colour, shared events as interchanges, a pulsing "now"), due today and overdue, next 3 deadlines, fees this week, next milestone and trip. The + button adds an event, a task, a grocery item, or a photo of a school circular. |
-| Photo to event | The photo (or pasted text) is read by Gemini into a draft: date, time, child, place and things to do. Unclear fields are orange. Nothing is saved until an adult taps "Looks right, save". The photo is not kept. |
+| Home | Today as a transit line (each event a station in its owner's colour, shared events as interchanges, a pulsing "now"), due today and overdue, next 3 deadlines, fees this week, next milestone and trip. The + button adds an event, a task or a grocery item. |
 | Calendar | Week agenda and month grid over the Family, School, Payments and public-holiday calendars, member filter, tag who an event is for, add events. Holidays are shaded. |
-| Tasks | Mine, partner's, important, done. Due date or date and time, Telegram reminder, repeat, child tag. Important tasks become all-day deadline events. Done has undo. |
-| Grocery | Live shared list grouped by aisle, "2 x milk" parsing, tap-to-add-again usuals, clear ticked. |
+| Tasks | Mine, partner's, important, done. Due date or date and time, repeat, child tag. Tasks with a date go on the Family calendar, so the Google Calendar app reminds you. Important tasks become all-day deadline events. Done has undo. |
+| Grocery | Shared list grouped by aisle, "2 x milk" parsing, tap-to-add-again usuals, clear ticked, "Mira added avocado" notes. |
 | Fees | Month total, paid so far, next 30 days. Monthly (29–31 fall on the month's last day), termly (from school term dates), yearly, one-off. Auto-debits ask "did it go through?". Each fee is a recurring event on the Payments calendar. |
 | Goals | Family or personal goals with milestones and progress; quarterly review on the calendar. |
 | Trips | Ideas, plans, booked. Holiday-aware date picker that counts school days missed, bookings, packing list from a template, pre-trip tasks created for you. |
-| Settings | Members and colours, Telegram linking, calendar status, 2027 MOE terms import, wall tablet pairing, trip templates. |
-| Wall mode | `/wall` on a kitchen tablet: big clock, horizontal transit line, to-dos, deadlines, coming up. Read-only, reloads every 5 minutes, dark from 10 pm to 6 am. |
+| Settings | Members and colours, calendar status, MOE terms import, wall tablet pairing, trip templates. |
+| Wall mode | `/wall` on a kitchen tablet: big clock, horizontal transit line, to-dos, deadlines, coming up. Read-only, refreshes every 5 minutes, dark from 10 pm to 6 am. |
 
-Background jobs (every minute): Telegram task reminders with retries, a 7 am morning digest to each
-adult, retrying calendar events that failed to save (deadlines, fees, trips), the quarterly goals review,
-a nightly SQLite backup (14 kept), and tidying expired codes and drafts.
+The cron job (every 15 minutes) retries calendar events that failed to save (tasks, fees, trips),
+adds the quarterly goals review, and tidies expired codes and old change records.
 
-Privacy rules built in: bank, card and account numbers are refused (any run of 9+ digits in task
-titles and notes, fee details, goal notes and event notes). Only the two listed Google accounts get in. Children have no accounts.
-Wall tablets can only read.
+Privacy rules built in: bank, card and account numbers are refused (any run of 9 or more digits in
+titles, notes, fee and booking details). Only the two listed Google accounts get in. Children have no
+accounts. Wall tablets can only read.
+
+**Phase 2** (not in this release): reading a photo of a school circular into a draft event, and
+Telegram reminders. See the plan.
 
 ## Layout
 
 ```
-src/FamilyDashboard.Core            domain and rules, no I/O (fees, tasks, school terms, grocery parsing, guards)
-src/FamilyDashboard.Infrastructure  EF Core + SQLite, Google Calendar, Gemini, Telegram, jobs, app services
-src/FamilyDashboard.Web             Blazor screens, sign-in, wall mode, PWA files
-tests/                              unit tests (Core) and smoke tests of the running app (Web)
-docs/                               plan, design notes, design canvas sources
+src/lib/core     rules with no I/O, shared by the app and the Worker (dates, school terms, fees, tasks, grocery, guards)
+src/lib/ui       Svelte components
+src/routes       screens
+worker/          the Worker: API, sign-in, Google Calendar, cron, services
+migrations/      D1 schema and seed (2026–27 MOE terms, packing list, pre-trip tasks)
+static/          PWA manifest, icons, service worker
+tests/           unit tests (Vitest) and the end-to-end smoke test
 ```
 
 ## Setting it up for real
 
-Everything is configured with `appsettings.json` keys, or the same keys as environment variables
-with `__` for nesting (for example `Telegram__BotToken`). Keep secrets in environment variables,
-a `.env` file next to `compose.yaml`, or `src/FamilyDashboard.Web/appsettings.Production.local.json`.
-All three are git-ignored.
+You need a free Cloudflare account and a Google account. Run these from the project folder.
 
-### 1. Google sign-in (the two adults)
+### 1. Cloudflare
+
+```bash
+npx wrangler login
+```
+
+```bash
+npx wrangler d1 create family-dashboard
+```
+
+Copy the `database_id` it prints into `wrangler.jsonc`.
+
+### 2. Google sign-in (the two adults)
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, then
-   APIs and services → OAuth consent screen (External, testing is fine; add both adults as test users).
+   APIs and services → OAuth consent screen (External; add both adults as test users).
 2. Credentials → Create credentials → OAuth client ID → Web application.
-   Authorised redirect URI: `https://YOUR-HOST/signin-google`.
-3. Set `Authentication__Google__ClientId` and `Authentication__Google__ClientSecret`.
-4. Set `App__AdminEmail` to Parent 1's Google email. On first start, Parent 1 signs in and fills in
-   the family (both adults' emails, the children's names, everyone's colour). After that only those
-   two emails can sign in.
+   Authorised redirect URI: `https://family-dashboard.<your-subdomain>.workers.dev/auth/callback`
+   (Wrangler prints the address on the first deploy; you can deploy first and add the URI after).
+   For local testing against Google also add `http://localhost:8787/auth/callback`.
 
-### 2. Google Calendar
+### 3. Google Calendar
 
 1. In the same project, enable the Google Calendar API.
-2. IAM → Service accounts → create one, then Keys → Add key → JSON. Save it as
-   `secrets/service-account.json` (git-ignored).
+2. IAM → Service accounts → create one, then Keys → Add key → JSON. Keep the file out of the
+   project folder (or name it `service-account*.json`, which git ignores).
 3. In Google Calendar, create three calendars: Family, School, Payments. For each one:
    Settings → Share with specific people → add the service account's email with
-   "Make changes to events". Copy each calendar's ID from "Integrate calendar".
-4. Set `GoogleCalendar__ServiceAccountKeyFile=/app/secrets/service-account.json` (in Docker) and
-   `GoogleCalendar__FamilyCalendarId`, `__SchoolCalendarId`, `__PaymentsCalendarId`.
-   Public holidays come from Google's Singapore holiday calendar and need no setup.
-5. Subscribe both adults' phones to the three calendars so the dates also show in their own calendar apps.
-6. Settings → School terms → "Write 2027 terms to the School calendar".
+   "Make changes to events". Copy each calendar's ID from "Integrate calendar" into
+   `FAMILY_CALENDAR_ID`, `SCHOOL_CALENDAR_ID` and `PAYMENTS_CALENDAR_ID` in `wrangler.jsonc`.
+   Public holidays come from Google's Singapore holiday calendar.
+4. Subscribe both adults' phones to the three calendars, with notifications on. This is how task and
+   fee reminders reach you.
 
-If any calendar ID is missing the app runs with an in-memory calendar and says so in Settings.
+### 4. Secrets
 
-### 3. Gemini (photo of a circular)
-
-Create an API key in [Google AI Studio](https://aistudio.google.com/apikey) and set `Gemini__ApiKey`.
-Without a key, the photo flow returns a sample draft.
-
-### 4. Telegram reminders
-
-1. Message [@BotFather](https://t.me/BotFather), `/newbot`, and keep the token.
-2. Set `Telegram__BotToken`, `Telegram__BotUsername` (without @), a long random
-   `Telegram__WebhookSecret`, and `App__PublicUrl` (for example `https://family.example.com`).
-3. Point the bot at the app (replace the three values):
+Each command asks for the value:
 
 ```bash
-curl "https://api.telegram.org/bot<BOT_TOKEN>/setWebhook" -d "url=https://family.example.com/telegram/webhook" -d "secret_token=<WEBHOOK_SECRET>"
+npx wrangler secret put GOOGLE_CLIENT_ID
 ```
-
-4. Each adult opens Settings → Telegram reminders → "Link my Telegram" on their own phone and sends
-   the 6-digit code to the bot.
-
-### 5. Run it
 
 ```bash
-docker compose up -d --build
+npx wrangler secret put GOOGLE_CLIENT_SECRET
 ```
 
-The app listens on port 8080. Put it behind HTTPS (Caddy, a cloud load balancer, or your host's
-proxy): Google sign-in and installing the PWA both need HTTPS. The database, nightly backups and
-sign-in keys are in the `family-data` volume at `/app/data`; copy `/app/data/backups` off the box
-now and then.
+```bash
+npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < path/to/service-account.json
+```
+
+```bash
+npx wrangler secret put SESSION_SECRET
+```
+
+(any long random string, for example from `openssl rand -base64 32`)
+
+```bash
+npx wrangler secret put ADMIN_EMAIL
+```
+
+(Parent 1's Google email)
+
+### 5. Deploy
+
+```bash
+npm run deploy
+```
+
+This builds the app, applies the database migrations and deploys the Worker. Parent 1 opens the
+address, signs in with Google and fills in the family: both adults' emails, the children's names and
+everyone's colour. After that only those two emails can sign in. Then Settings → School terms →
+"Write 2027 terms to the School calendar".
+
+Back up the database now and then:
+
+```bash
+npm run backup
+```
 
 ### 6. Wall tablet
 
-On a parent's phone: Settings → Wall tablets → Pair a tablet. On the tablet, open
-`https://YOUR-HOST/wall/pair` and type the code. Remove a tablet in Settings to sign it out.
+On a parent's phone: Settings → Wall tablets → Pair a tablet. On the tablet, open `/wall/pair` and
+type the code. Remove a tablet in Settings to sign it out.
 
 ## Status
 
-Built and checked here: all screens in demo mode (Playwright run at phone and tablet sizes),
-46 automated tests, a Release publish, and the container's health check.
+Checked here in demo mode with `wrangler dev`: type checks, 42 unit tests, the build, and the
+end-to-end smoke test (every screen, adding a task, the card-number guard, the grocery list syncing
+to a second browser, paying a fee and undoing it, and the trip picker counting school days).
 
 Not yet run against the real services, because this environment has no credentials for them:
-Google sign-in, Google Calendar writes, Gemini and Telegram. The code follows each API's
+Google sign-in, Google Calendar writes and a deploy to Cloudflare. The code follows each API's
 documented contract. Expect to try each once while setting up, in the order above.

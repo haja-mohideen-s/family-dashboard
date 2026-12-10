@@ -1,9 +1,0 @@
-**/bin
-**/obj
-**/data
-**/*.db*
-**/*.local.json
-**/secrets
-.git
-docs/design-canvas
-tests

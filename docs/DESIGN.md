@@ -58,28 +58,30 @@ from the other phone flash in the adder's colour, progress bars ease. All motion
 
 | Screen | Try |
 |---|---|
-| Home | Member chips dim other people's stations; tick tasks; mark a fee paid; **+ → Photo of a school circular → Show draft → Save** |
+| Home | Member chips dim other people's stations; tick tasks; mark a fee paid; **+ → Event, Task or Grocery** (photo reading is phase 2) |
 | Calendar | Week/Month toggle; member filter; tap an event to change who it's tagged for |
 | Tasks | Switch Mine / Mira's / Important / Done; tick a task, then Undo |
 | Grocery | Wait a few seconds: Mira adds eggs and ticks kai lan from "her phone". Add "2 x apples"; tick items; re-add from Recent; Clear checked |
 | Fees | "Did it go through?" Yes / Not yet; Mark paid and watch the totals change; Add fee sheet |
 | Goals | Open a goal and tick milestones; segments and "next" update |
 | Trips | Open Penang, tick packing items; **Add trip** shows June 2027 with school holidays shaded and warns when dates miss school days |
-| Settings | Change member colours; copy the Telegram code; import 2027 school dates |
+| Settings | Change member colours; import 2027 school dates (Telegram linking is phase 2) |
 | Wall mode | Use the Night tweak to see the 10 pm–6 am version; the clock and now dot follow real time |
 
-## From design to Blazor
+## From design to Svelte
 
-| Design piece | Component |
+| Design piece | Component (`src/lib/ui`) |
 |---|---|
-| Tab bar, back header | `TabBar.razor`, `PageHeader.razor` |
-| Member chips and filter | `MemberChip.razor`, `MemberFilter.razor` (state in a scoped `FilterState`) |
-| Today line (vertical and horizontal) | `TodayLine.razor` with `Orientation` parameter |
-| Task row, fee row, grocery row | `TaskRow.razor`, `FeeRow.razor`, `GroceryRow.razor` |
-| Countdown tile | `CountdownTile.razor` |
-| Bottom sheets (quick add, draft review, tags, add fee, trip dates) | `BottomSheet.razor` + content components |
-| Segmented control / tabs | `Segmented.razor` |
-| Holiday-aware date range picker | `HolidayRangePicker.razor` |
+| Tab bar | `TabBar.svelte` |
+| Member chips and filter | `MemberChips.svelte`, `MemberPicker.svelte` |
+| Today line | `TodayLine.svelte` (vertical on Home; the wall draws its own horizontal line) |
+| Task row, day block | `TaskRow.svelte`, `DayBlock.svelte` |
+| Bottom sheets (quick add, task, event, fee, trip) | `Sheet.svelte` + `QuickAdd`, `TaskSheet`, `EventSheet`, `TripForm` |
+| Holiday-aware date range picker | `TripDatePicker.svelte` |
+| Toast with undo | `Toast.svelte` |
 
-Tokens go into `wwwroot/app.css` as CSS custom properties; member colours are injected at
-runtime from the Members table as `--m-<id>`.
+Tokens live in `src/app.css` as CSS custom properties; each member's colour is passed to
+components as `--c` (and a pale tint as `--t`).
+
+The photo-of-a-circular flow and Telegram linking shown on the canvas are phase 2 and are not in
+release 1.
