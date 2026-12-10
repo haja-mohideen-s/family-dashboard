@@ -1,0 +1,287 @@
+@page "/settings"
+@attribute [Authorize(Policy = Policies.Adult)]
+@inherits LivePage
+@inject MemberService MemberData
+@inject CalendarAppService CalendarData
+@inject TripService TripData
+@inject WallDeviceService Walls
+@inject FamilyDashboard.Infrastructure.Telegram.TelegramLinkService TelegramLink
+@inject FamilyDashboard.Core.IReminderSender Reminders
+@inject Microsoft.Extensions.Options.IOptions<TelegramOptions> TelegramOpts
+@inject Microsoft.Extensions.Options.IOptions<AppOptions> AppOpts
+
+<PageTitle>Settings</PageTitle>
+
+<main class="page">
+    <a class="back" href="more"><Icon Name="left" Size="18" /> More</a>
+    <h1 class="page-title">Settings</h1>
+    @if (AppOpts.Value.DemoMode) { <div class="banner info" style="margin-top:12px">Demo mode: sample data, nothing is sent to Google or Telegram.</div> }
+
+    <section class="section">
+        <h2 class="h2">Family</h2>
+        <p class="faint" style="margin:2px 0 8px">Each person's colour is used everywhere: chips, the line on Home, the wall.</p>
+        <ul class="menu" style="margin-top:0">
+            @foreach (var m in _members)
+            {
+                <li><button @onclick="() => EditMember(m)">
+                    <span class="avatar lg" style="--c:@m.Colour">@m.Initial</span>
+                    <span><strong>@m.Name</strong><small>@(m.IsAdult ? $"Adult · {m.GoogleEmail}" : $"Child{(m.SchoolLevel is null ? "" : $" · {m.SchoolLevel}")}")</small></span>
+                </button></li>
+            }
+        </ul>
+    </section>
+
+    <section class="section">
+        <h2 class="h2">Telegram reminders</h2>
+        @if (!Reminders.IsConfigured)
+        {
+            <p class="faint" style="margin:4px 0 0">The Telegram bot isn't set up on the server yet, so reminders are only written to the log.</p>
+        }
+        @{ var me = _members.FirstOrDefault(m => m.Id == MeId); }
+        @if (me is not null)
+        {
+            <div class="list-card" style="margin-top:8px">
+                @if (me.TelegramChatId is not null)
+                {
+                    <div class="row-between"><span><span class="status-dot"></span> Your reminders go to Telegram.</span>
+                        <button class="btn btn-small" @onclick="UnlinkAsync">Unlink</button></div>
+                }
+                else if (_tgCode is { } tg)
+                {
+                    <p style="margin:0">Send this code to @(Bot is null ? "the family bot" : $"@{Bot}") on Telegram within 15 minutes:</p>
+                    <div class="code" style="margin:8px 0">@tg.Code</div>
+                    @if (Bot is not null) { <a class="btn btn-primary btn-small" href="https://t.me/@Bot?start=@tg.Code" target="_blank" rel="noopener"><Icon Name="send" Size="16" /> Open Telegram</a> }
+                    <button class="btn btn-small" @onclick="LoadAsync">I've sent it</button>
+                }
+                else
+                {
+                    <div class="row-between"><span><span class="status-dot off"></span> Not linked yet.</span>
+                        <button class="btn btn-primary btn-small" @onclick="NewTelegramCodeAsync">Link my Telegram</button></div>
+                }
+            </div>
+            @foreach (var other in _members.Where(m => m.IsAdult && m.Id != MeId))
+            {
+                <p class="faint" style="margin:6px 2px 0">@other.Name: @(other.TelegramChatId is null ? "not linked. They link from their own phone." : "linked.")</p>
+            }
+        }
+    </section>
+
+    <section class="section">
+        <h2 class="h2">Calendars</h2>
+        <ul class="stack" style="margin-top:8px">
+            @foreach (var (k, ok) in _status)
+            {
+                <li class="card row-between"><span><span class="status-dot @(ok ? null : "off")"></span> @Fmt.CalendarName(k)</span>
+                    <span class="faint">@(ok ? "Connected" : "Can't reach it")</span></li>
+            }
+        </ul>
+        <p class="faint" style="margin:8px 2px 0">Share each Google calendar with the service account (“Make changes to events”). See the README.</p>
+    </section>
+
+    <section class="section">
+        <h2 class="h2">School terms</h2>
+        <p class="faint" style="margin:2px 0 8px">Used for “school reopens” on Home, termly fees and the trip date picker.</p>
+        <ul class="stack">
+            @foreach (var p in _periods.Where(p => p.End >= Today).Take(8))
+            {
+                <li class="card row-between" style="@(p.IsHoliday ? "background:var(--holiday)" : null)"><strong>@p.Name</strong><span class="muted" style="font-size:13px">@Fmt.Date(p.Start) to @Fmt.Date(p.End)</span></li>
+            }
+        </ul>
+        <button class="btn btn-small" style="margin-top:10px" @onclick="ImportSchoolAsync" disabled="@_busy">Write 2027 terms to the School calendar</button>
+    </section>
+
+    <section class="section">
+        <h2 class="h2">Wall tablets</h2>
+        <p class="faint" style="margin:2px 0 8px">A paired tablet can only show wall mode. It can't change anything.</p>
+        <ul class="stack">
+            @foreach (var d in _devices)
+            {
+                <li class="card row-between"><span><strong>@d.Name</strong><br /><span class="faint">Last seen @(d.LastSeenAtUtc is { } s ? $"{Fmt.Date(DateOnly.FromDateTime(SgTime.ToLocal(s)))}, {Fmt.Time(SgTime.ToLocal(s))}" : "never")</span></span>
+                    <button class="btn btn-small btn-danger" @onclick="() => RevokeAsync(d)">Remove</button></li>
+            }
+        </ul>
+        @if (_pair is { } pair)
+        {
+            <div class="list-card" style="margin-top:8px">
+                <p style="margin:0">On the tablet, open <strong>@Origin/wall/pair</strong> and enter:</p>
+                <div class="code" style="margin:8px 0">@pair.Code</div>
+                <p class="faint" style="margin:0">Works once, for 10 minutes.</p>
+            </div>
+        }
+        else
+        {
+            <div class="add-bar">
+                <input class="input" @bind="_deviceName" placeholder="Tablet name, e.g. Kitchen" maxlength="40" aria-label="Tablet name" />
+                <button class="btn btn-primary" @onclick="PairAsync">Pair a tablet</button>
+            </div>
+        }
+    </section>
+
+    <section class="section">
+        <h2 class="h2">Trip templates</h2>
+        <div class="list-card" style="margin-top:8px">
+            <div class="h3">Packing list</div>
+            <div class="recent">
+                @foreach (var p in _packing)
+                {
+                    <span class="chip" style="padding-right:4px">@p.Name<button class="btn-text" style="min-height:28px;padding:0 6px;color:var(--muted)" aria-label="Remove @p.Name" @onclick="() => RemovePackingAsync(p)">✕</button></span>
+                }
+            </div>
+            <form class="add-bar" @onsubmit="AddPackingAsync" @onsubmit:preventDefault>
+                <input class="input" @bind="_newPacking" placeholder="Add an item" maxlength="80" aria-label="Add a packing item" />
+                <button class="btn" type="submit">Add</button>
+            </form>
+        </div>
+        <div class="list-card" style="margin-top:8px">
+            <div class="h3">Pre-trip tasks</div>
+            <ul class="stack" style="margin-top:6px">
+                @foreach (var t in _preTrip)
+                {
+                    <li class="row-between"><span>@t.Title <span class="faint">@Fmt.Plural(t.DaysBefore, "day", "days") before</span></span>
+                        <button class="btn-text" style="color:var(--muted)" aria-label="Remove @t.Title" @onclick="() => RemovePreTripAsync(t)">✕</button></li>
+                }
+            </ul>
+            <form class="add-bar" @onsubmit="AddPreTripAsync" @onsubmit:preventDefault>
+                <input class="input" @bind="_newPreTrip" placeholder="e.g. Check passports" maxlength="100" aria-label="Pre-trip task" />
+                <input class="input" type="number" min="0" max="365" @bind="_newPreTripDays" style="flex:0 0 76px" aria-label="Days before" />
+                <button class="btn" type="submit">Add</button>
+            </form>
+        </div>
+    </section>
+</main>
+
+<Sheet Open="_edit is not null" Title="@_edit?.Name" OnClose="() => _edit = null">
+    @if (_edit is { } e)
+    {
+        <form @onsubmit="SaveMemberAsync" @onsubmit:preventDefault>
+            <label class="field"><span>Name</span><input @bind="e.Name" maxlength="40" /></label>
+            @if (e.IsAdult)
+            {
+                <label class="field"><span>Google email they sign in with</span><input type="email" @bind="e.GoogleEmail" maxlength="120" /></label>
+            }
+            else
+            {
+                <label class="field"><span>School level</span><input @bind="e.SchoolLevel" placeholder="e.g. P5" maxlength="10" /></label>
+            }
+            <div class="field">
+                <span>Colour</span>
+                <div class="swatches">
+                    @foreach (var (hex, name) in MemberPalette.Colours)
+                    {
+                        var taken = _members.Any(m => m.Id != e.Id && m.Colour == hex);
+                        var swatchLabel = taken ? name + " (taken)" : name;
+                        <button type="button" class="swatch" style="--c:@hex" aria-label="@swatchLabel" aria-pressed="@(e.Colour == hex ? "true" : "false")" disabled="@taken" @onclick="() => e.Colour = hex"></button>
+                    }
+                </div>
+            </div>
+            @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+            <div class="sheet-actions">
+                <button type="button" class="btn" @onclick="() => _edit = null">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    }
+</Sheet>
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = default!;
+    private List<Member> _members = [];
+    private Dictionary<CalendarKind, bool> _status = [];
+    private List<SchoolPeriod> _periods = [];
+    private List<FamilyDashboard.Core.WallDevice> _devices = [];
+    private List<PackingItem> _packing = [];
+    private List<PreTripTaskTemplate> _preTrip = [];
+    private FamilyDashboard.Core.TelegramLinkCode? _tgCode;
+    private FamilyDashboard.Core.WallPairingCode? _pair;
+    private Member? _edit;
+    private string? _error;
+    private string _deviceName = "Kitchen";
+    private string _newPacking = "", _newPreTrip = "";
+    private int _newPreTripDays = 7;
+    private bool _busy;
+
+    private string? Bot => string.IsNullOrWhiteSpace(TelegramOpts.Value.BotUsername) ? null : TelegramOpts.Value.BotUsername.TrimStart('@');
+    private string Origin => Nav.BaseUri.TrimEnd('/');
+
+    protected override IReadOnlyCollection<string> WatchTopics { get; } = [Topics.Members, Topics.Trips];
+
+    protected override async Task LoadAsync()
+    {
+        _members = await MemberData.AllAsync();
+        if (_members.FirstOrDefault(m => m.Id == MeId)?.TelegramChatId is not null) _tgCode = null;
+        _status = await CalendarData.StatusAsync();
+        _periods = await CalendarData.SchoolPeriodsAsync();
+        _devices = await Walls.ListAsync();
+        _packing = await TripData.PackingTemplateAsync();
+        _preTrip = await TripData.PreTripTemplatesAsync();
+    }
+
+    private void EditMember(Member m)
+    {
+        _error = null;
+        _edit = new Member { Id = m.Id, Name = m.Name, Colour = m.Colour, Role = m.Role, GoogleEmail = m.GoogleEmail, SchoolLevel = m.SchoolLevel };
+    }
+
+    private async Task SaveMemberAsync()
+    {
+        _error = null;
+        try
+        {
+            await MemberData.UpdateAsync(_edit!);
+            _edit = null;
+            Toasts.Show("Saved");
+            await LoadAsync();
+        }
+        catch (InvalidOperationException ex) { _error = ex.Message; }
+    }
+
+    private async Task NewTelegramCodeAsync() => _tgCode = await TelegramLink.NewCodeAsync(MeId);
+
+    private async Task UnlinkAsync()
+    {
+        await MemberData.UnlinkTelegramAsync(MeId);
+        await LoadAsync();
+        Toasts.Show("Telegram unlinked");
+    }
+
+    private async Task ImportSchoolAsync()
+    {
+        _busy = true;
+        try
+        {
+            var n = await CalendarData.ImportSchoolYearAsync(2027);
+            Toasts.Show(n == 0 ? "Nothing written. Check the School calendar connection." : $"Wrote {Fmt.Plural(n, "term or holiday", "terms and holidays")} to the School calendar");
+            await LoadAsync();
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task PairAsync() => _pair = await Walls.NewPairingCodeAsync(_deviceName);
+
+    private async Task RevokeAsync(FamilyDashboard.Core.WallDevice d)
+    {
+        await Walls.RevokeAsync(d.Id);
+        await LoadAsync();
+        Toasts.Show($"{d.Name} removed. It's signed out now.");
+    }
+
+    private async Task AddPackingAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newPacking)) return;
+        await TripData.AddPackingAsync(null, _newPacking.Trim(), MeId);
+        _newPacking = "";
+        await LoadAsync();
+    }
+
+    private async Task RemovePackingAsync(PackingItem p) { await TripData.RemovePackingAsync(p.Id, MeId); await LoadAsync(); }
+
+    private async Task AddPreTripAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newPreTrip)) return;
+        await TripData.AddPreTripTemplateAsync(_newPreTrip.Trim(), Math.Clamp(_newPreTripDays, 0, 365));
+        _newPreTrip = "";
+        await LoadAsync();
+    }
+
+    private async Task RemovePreTripAsync(PreTripTaskTemplate t) { await TripData.RemovePreTripTemplateAsync(t.Id); await LoadAsync(); }
+}

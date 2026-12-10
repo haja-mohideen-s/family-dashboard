@@ -1,0 +1,141 @@
+@page "/trips"
+@attribute [Authorize(Policy = Policies.Adult)]
+@inherits LivePage
+@inject TripService TripData
+@inject MemberService MemberData
+@inject CalendarAppService CalendarData
+@inject NavigationManager Nav
+
+<PageTitle>Trips</PageTitle>
+
+<main class="page">
+    <a class="back" href="more"><Icon Name="left" Size="18" /> More</a>
+    <header class="page-head">
+        <div>
+            <h1 class="page-title">Trips</h1>
+            <p class="page-sub">Booked trips go on the Family calendar.</p>
+        </div>
+    </header>
+
+    @{ var (upcoming, ideas, past) = TripRules.Group(_trips, Today); }
+    @if (Loaded && _trips.Count == 0) { <div class="empty" style="margin-top:16px">No trips yet. Add a plan or an idea with the + button.</div> }
+
+    @if (upcoming.Count > 0)
+    {
+        <section class="section">
+            <h2 class="h2" style="margin-bottom:8px">Coming up</h2>
+            <div class="stack" style="gap:10px">
+                @foreach (var t in upcoming)
+                {
+                    var days = t.Start is { } s ? SgTime.DaysUntil(Today, s) : 0;
+                    <a class="trip-card" href="trips/@t.Id">
+                        <div class="row-between" style="align-items:flex-start">
+                            <div>
+                                <div class="h3" style="font-size:20px">@t.Name</div>
+                                <div class="muted" style="font-size:13px">@t.Destination · @Dates(t)</div>
+                            </div>
+                            <div style="text-align:right">
+                                @if (days > 0) { <div class="count tnum">@days</div><div style="font-weight:700;font-size:13px">@(days == 1 ? "day" : "days") to go</div> }
+                                else { <div class="pill blue">Away now</div> }
+                            </div>
+                        </div>
+                        <div style="display:flex;gap:4px;margin-top:10px">
+                            @foreach (var m in _members.Where(m => t.Travellers.Any(x => x.MemberId == m.Id))) { <span class="avatar" style="--c:@m.Colour">@m.Initial</span> }
+                        </div>
+                        @if (t.Budget is { } b)
+                        {
+                            <div class="faint" style="margin-top:8px">@Fmt.Money(t.BookedCost) booked of @Fmt.Money(b)</div>
+                            <div class="progress ink"><span style="width:@(Math.Min(100, (int)(b == 0 ? 0 : t.BookedCost / b * 100)))%"></span></div>
+                        }
+                    </a>
+                }
+            </div>
+        </section>
+    }
+    @if (ideas.Count > 0)
+    {
+        <section class="section">
+            <h2 class="h2" style="margin-bottom:8px">Ideas and plans</h2>
+            <div class="stack" style="gap:8px">
+                @foreach (var t in ideas)
+                {
+                    <a class="trip-card idea" href="trips/@t.Id">
+                        <div class="row-between"><div class="h3">@t.Name</div><span class="pill">@t.Status</span></div>
+                        <div class="muted" style="font-size:13px">@t.Destination@(t.Start is null ? "" : $" · {Dates(t)}")</div>
+                    </a>
+                }
+            </div>
+        </section>
+    }
+    @if (past.Count > 0)
+    {
+        <section class="section">
+            <h2 class="h2" style="margin-bottom:8px">Past trips</h2>
+            <ul class="menu" style="margin-top:0">
+                @foreach (var t in past) { <li><a href="trips/@t.Id"><span><strong>@t.Name</strong><small>@Dates(t)</small></span></a></li> }
+            </ul>
+        </section>
+    }
+</main>
+
+<button class="fab" aria-label="New trip" @onclick="NewTrip"><Icon Name="plus" Size="26" Stroke="2.5" /></button>
+
+<Sheet Open="_draft is not null" Title="New trip" OnClose="() => _draft = null">
+    @if (_draft is { } d)
+    {
+        <TripForm Trip="d" Members="_members" Travellers="_travellers" TravellersChanged="v => _travellers = v" Periods="_periods" PublicHolidays="_ph" Today="Today" />
+        <p class="faint" style="margin-top:10px">We'll copy the packing list and add the usual pre-trip tasks.</p>
+        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+        <div class="sheet-actions">
+            <button class="btn" @onclick="() => _draft = null">Cancel</button>
+            <button class="btn btn-primary" @onclick="CreateAsync" disabled="@_busy">Create trip</button>
+        </div>
+    }
+</Sheet>
+
+@code {
+    private List<Trip> _trips = [];
+    private List<Member> _members = [];
+    private List<SchoolPeriod> _periods = [];
+    private HashSet<DateOnly> _ph = [];
+    private Trip? _draft;
+    private List<int> _travellers = [];
+    private string? _error;
+    private bool _busy;
+
+    protected override IReadOnlyCollection<string> WatchTopics { get; } = [Topics.Trips, Topics.Members];
+
+    protected override async Task LoadAsync()
+    {
+        _members = await MemberData.AllAsync();
+        _trips = await TripData.ListAsync();
+    }
+
+    private static string Dates(Trip t) => t.Start is { } s
+        ? t.End is { } e ? $"{Fmt.Date(s)} to {Fmt.Date(e)}" : Fmt.Date(s)
+        : "Dates not set";
+
+    private async Task NewTrip()
+    {
+        _error = null;
+        _periods = await CalendarData.SchoolPeriodsAsync();
+        var view = await CalendarData.RangeAsync(Today, Today.AddMonths(15));
+        _ph = view.Events.Where(e => e.Calendar == CalendarKind.Holidays).Select(e => e.StartDate).ToHashSet();
+        _travellers = _members.Select(m => m.Id).ToList();
+        _draft = new Trip { Status = TripStatus.Planning };
+    }
+
+    private async Task CreateAsync()
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            var t = await TripData.CreateAsync(_draft!, _travellers, MeId);
+            _draft = null;
+            Nav.NavigateTo($"trips/{t.Id}");
+        }
+        catch (InvalidOperationException ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

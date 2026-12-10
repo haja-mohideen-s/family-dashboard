@@ -1,0 +1,33 @@
+@page "/more"
+@attribute [Authorize(Policy = Policies.Adult)]
+@inject CurrentUser Me
+
+<PageTitle>More</PageTitle>
+
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1 class="page-title">More</h1>
+            <p class="page-sub">Signed in as @_name.</p>
+        </div>
+    </header>
+
+    <ul class="menu">
+        <li><a href="fees"><span class="ic"><Icon Name="fee" /></span><span><strong>Fees</strong><small>What's due, what's paid, totals</small></span></a></li>
+        <li><a href="goals"><span class="ic"><Icon Name="goal" /></span><span><strong>Goals</strong><small>Family and personal goals, milestones</small></span></a></li>
+        <li><a href="trips"><span class="ic"><Icon Name="trip" /></span><span><strong>Trips</strong><small>Plans, bookings, packing</small></span></a></li>
+    </ul>
+    <ul class="menu">
+        <li><a href="wall"><span class="ic"><Icon Name="wall" /></span><span><strong>Wall mode</strong><small>The kitchen tablet view</small></span></a></li>
+        <li><a href="settings"><span class="ic"><Icon Name="settings" /></span><span><strong>Settings</strong><small>Family, colours, calendars, Telegram, wall tablets</small></span></a></li>
+    </ul>
+    <form method="post" action="auth/logout" data-enhance="false" style="margin-top:16px">
+        <AntiforgeryToken />
+        <button class="btn btn-block" type="submit"><Icon Name="logout" Size="18" /> Sign out</button>
+    </form>
+</main>
+
+@code {
+    private string _name = "";
+    protected override async Task OnInitializedAsync() => _name = await Me.NameAsync();
+}

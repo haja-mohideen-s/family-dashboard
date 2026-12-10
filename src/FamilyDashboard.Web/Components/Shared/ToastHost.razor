@@ -1,0 +1,31 @@
+@implements IDisposable
+@inject Toasts Toasts
+
+@if (Toasts.Message is { } msg)
+{
+    <div class="toast" role="status" aria-live="polite">
+        <span>@msg</span>
+        @if (Toasts.Undo is not null)
+        {
+            <button @onclick="UndoAsync">Undo</button>
+        }
+        else
+        {
+            <button aria-label="Dismiss" @onclick="Toasts.Clear"><Icon Name="close" Size="16" /></button>
+        }
+    </div>
+}
+
+@code {
+    protected override void OnInitialized() => Toasts.Changed += Refresh;
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task UndoAsync()
+    {
+        var undo = Toasts.Undo;
+        Toasts.Clear();
+        if (undo is not null) await undo();
+    }
+
+    public void Dispose() => Toasts.Changed -= Refresh;
+}

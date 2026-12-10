@@ -1,0 +1,18 @@
+# docker compose up -d   →   http://localhost:8080
+# Put real settings in .env (never commit it). See README "Configuration".
+services:
+  family:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - family-data:/app/data
+      - ./secrets:/app/secrets:ro
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      App__DemoMode: ${DEMO_MODE:-false}
+volumes:
+  family-data:

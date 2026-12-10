@@ -1,0 +1,66 @@
+@* Pick trip dates on a month grid that shows school holidays and public holidays,
+   so it's obvious when a trip would take the children out of school. *@
+<div class="cal-nav" style="margin-top:6px">
+    <button type="button" class="icon-btn" aria-label="Previous month" @onclick="() => _month = _month.AddMonths(-1)"><Icon Name="left" /></button>
+    <div class="label">@Fmt.Month(_month)</div>
+    <button type="button" class="icon-btn" aria-label="Next month" @onclick="() => _month = _month.AddMonths(1)"><Icon Name="right" /></button>
+</div>
+<div class="date-strip" role="grid" aria-label="Trip dates">
+    @foreach (var d in new[] { "M", "T", "W", "T", "F", "S", "S" }) { <div class="faint" style="text-align:center;font-weight:800">@d</div> }
+    @for (var i = 0; i < Lead; i++) { <span></span> }
+    @for (var day = _month; day.Month == _month.Month; day = day.AddDays(1))
+    {
+        var d = day;
+        var ph = PublicHolidays.Contains(d);
+        var hol = SchoolCalendar.IsHoliday(Periods, d);
+        var inRange = Start is { } s && d >= s && d <= (End ?? s);
+        var label = Fmt.LongDate(d) + (ph ? ", public holiday" : hol ? ", school holiday" : "");
+        <button type="button" class="@(inRange ? "in" : hol ? "hol" : null) @(ph ? "ph" : null)" disabled="@(Today > d)"
+                aria-pressed="@(inRange ? "true" : "false")" aria-label="@label" @onclick="() => Pick(d)">
+            @d.Day
+            @if (ph) { <small>PH</small> }
+        </button>
+    }
+</div>
+<div class="legend"><span><i style="background:#FFF4E5;border:1px solid #F3D9A4"></i>School holidays</span><span><i style="background:#C2410C"></i>Public holiday</span><span><i style="background:#17212B"></i>Trip</span></div>
+@if (Start is { } st && End is { } en)
+{
+    var missed = SchoolCalendar.CountSchoolDays(Periods, st, en, PublicHolidays);
+    <p style="margin:8px 0 0;font-weight:700">@Fmt.Date(st) to @Fmt.Date(en), @Fmt.Plural(en.DayNumber - st.DayNumber, "night", "nights").
+        @if (missed > 0) { <span style="color:var(--alert-ink)">Misses @Fmt.Plural(missed, "school day", "school days").</span> }
+        else { <span style="color:var(--good)">No school days missed.</span> }
+    </p>
+}
+else if (Start is not null)
+{
+    <p class="faint" style="margin:8px 0 0">Now tap the last day.</p>
+}
+else
+{
+    <p class="faint" style="margin:8px 0 0">Tap the first day, then the last day.</p>
+}
+
+@code {
+    [Parameter] public DateOnly? Start { get; set; }
+    [Parameter] public DateOnly? End { get; set; }
+    [Parameter] public EventCallback<(DateOnly? Start, DateOnly? End)> OnChange { get; set; }
+    [Parameter] public IReadOnlyList<SchoolPeriod> Periods { get; set; } = [];
+    [Parameter] public ISet<DateOnly> PublicHolidays { get; set; } = new HashSet<DateOnly>();
+    [Parameter] public DateOnly Today { get; set; }
+
+    private DateOnly _month;
+
+    protected override void OnInitialized()
+    {
+        var d = Start ?? Today;
+        _month = new DateOnly(d.Year, d.Month, 1);
+    }
+
+    private int Lead => ((int)_month.DayOfWeek + 6) % 7;
+
+    private Task Pick(DateOnly d)
+    {
+        if (Start is null || End is not null || d < Start) return OnChange.InvokeAsync((d, null));
+        return OnChange.InvokeAsync((Start, d));
+    }
+}

@@ -1,0 +1,20 @@
+<div class="chips" role="group" aria-label="@Label">
+    <button class="chip" aria-pressed="@(Selected is null ? "true" : "false")" @onclick="() => Pick(null)">
+        <span class="dot" style="--c:#17212B"></span>Everyone
+    </button>
+    @foreach (var m in Members)
+    {
+        <button class="chip" aria-pressed="@(Selected == m.Id ? "true" : "false")" @onclick="() => Pick(m.Id)">
+            <span class="dot" style="--c:@m.Colour"></span>@m.Name
+        </button>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<Member> Members { get; set; } = [];
+    [Parameter] public int? Selected { get; set; }
+    [Parameter] public EventCallback<int?> SelectedChanged { get; set; }
+    [Parameter] public string Label { get; set; } = "Show events for";
+
+    private Task Pick(int? id) => SelectedChanged.InvokeAsync(id);
+}

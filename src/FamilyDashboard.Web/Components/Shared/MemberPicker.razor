@@ -1,0 +1,30 @@
+@* Pick one or many members. Used for event tags, travellers and task assignees. *@
+<fieldset class="picker">
+    <legend>@Label</legend>
+    @foreach (var m in Members)
+    {
+        var on = Selected.Contains(m.Id);
+        <button type="button" class="chip" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(m.Id)">
+            <span class="dot" style="--c:@m.Colour"></span>@m.Name
+        </button>
+    }
+</fieldset>
+@if (!string.IsNullOrEmpty(Hint))
+{
+    <p class="faint" style="margin:6px 0 0">@Hint</p>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<Member> Members { get; set; } = [];
+    [Parameter] public List<int> Selected { get; set; } = [];
+    [Parameter] public EventCallback<List<int>> SelectedChanged { get; set; }
+    [Parameter] public bool Single { get; set; }
+    [Parameter] public string Label { get; set; } = "Who";
+    [Parameter] public string? Hint { get; set; }
+
+    private async Task Toggle(int id)
+    {
+        var next = Single ? [id] : Selected.Contains(id) ? Selected.Where(x => x != id).ToList() : [.. Selected, id];
+        await SelectedChanged.InvokeAsync(next);
+    }
+}

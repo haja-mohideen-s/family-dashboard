@@ -1,0 +1,226 @@
+@page "/"
+@attribute [Authorize(Policy = Policies.Adult)]
+@inherits LivePage
+@inject HomeService HomeData
+@inject MemberService MemberData
+@inject TaskService Tasks
+@inject FeeService Fees
+@inject NavigationManager Nav
+
+<PageTitle>Family</PageTitle>
+
+@if (_m is { } m)
+{
+    <main class="page">
+        <header class="page-head">
+            <div>
+                <h1 class="page-title">@m.Today.ToString("dddd", System.Globalization.CultureInfo.InvariantCulture)<br />@m.Today.ToString("d MMMM", System.Globalization.CultureInfo.InvariantCulture)</h1>
+                @if (m.SchoolLine is not null) { <p class="page-sub">@m.SchoolLine</p> }
+            </div>
+            <a class="icon-btn" href="wall" aria-label="Open wall mode"><Icon Name="wall" /></a>
+        </header>
+
+        <MemberChips Members="m.Members" @bind-Selected="_filter" />
+
+        @if (!m.CalendarReachable)
+        {
+            <div class="banner alert" style="margin-top:14px"><Icon Name="alert" Size="16" />
+                Can't reach Google Calendar. @(m.CalendarStaleSinceUtc is { } at ? $"Showing what we had at {Fmt.Time(SgTime.ToLocal(at))}." : "Lists still work.")</div>
+        }
+
+        <section aria-label="Today's line" style="margin-top:18px">
+            @foreach (var e in Filter(m.AllDayToday))
+            {
+                <button class="banner @(e.Calendar == CalendarKind.Payments ? "alert" : "holiday") task-main" style="width:100%;margin-bottom:6px;padding:10px 12px" @onclick="() => OpenEvent(e)">
+                    <Icon Name="@(e.Calendar == CalendarKind.School ? "school" : "calendar")" Size="16" />
+                    All day: @e.Title @(e.IsForEveryone || e.Calendar == CalendarKind.Holidays ? "" : $"({Fmt.Who(e, m.Members)})")
+                </button>
+            }
+            <TodayLine Events="Filter(m.TimedToday)" Members="m.Members" Now="NowLocal" OnOpen="OpenEvent" />
+        </section>
+
+        <section class="section" aria-labelledby="h-need">
+            <div class="section-head">
+                <h2 id="h-need" class="h2">Due today and overdue</h2>
+                <a href="tasks" style="font-size:14px;font-weight:600">All tasks</a>
+            </div>
+            @{ var due = FilterTasks(m.DueTodayOrOverdue).ToList(); }
+            @if (due.Count == 0)
+            {
+                <div class="empty">Nothing due today. Nice.</div>
+            }
+            else
+            {
+                <ul class="stack">
+                    @foreach (var t in due)
+                    {
+                        <TaskRow @key="t.Id" Task="t" Members="m.Members" NowUtc="Clock.GetUtcNow().UtcDateTime" OnToggle="ToggleAsync" OnOpen="OpenTask" />
+                    }
+                </ul>
+            }
+        </section>
+
+        @if (m.Deadlines.Count > 0)
+        {
+            <section class="section" aria-labelledby="h-dl">
+                <h2 id="h-dl" class="h2" style="margin-bottom:8px">Next deadlines</h2>
+                <div class="grid-3">
+                    @foreach (var d in m.Deadlines)
+                    {
+                        var days = SgTime.DaysUntil(m.Today, d.DueDate!.Value);
+                        <a class="tile" href="tasks?tab=important#task-@d.Id">
+                            <span class="big tnum">@(days <= 0 ? "!" : days.ToString())</span>
+                            <span class="small">@(days == 0 ? "today" : days < 0 ? "overdue" : days == 1 ? "day" : "days"), @Fmt.Date(d.DueDate.Value)</span>
+                            <span class="label">@d.Title</span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (m.FeesThisWeek.Count > 0)
+        {
+            <section class="section" aria-labelledby="h-fees">
+                <div class="section-head">
+                    <h2 id="h-fees" class="h2">Fees this week</h2>
+                    <a href="fees" style="font-size:14px;font-weight:600">All fees</a>
+                </div>
+                <ul class="stack">
+                    @foreach (var f in m.FeesThisWeek)
+                    {
+                        <li class="card" style="display:flex;align-items:center;gap:12px">
+                            <div style="flex:1;min-width:0">
+                                <div style="font-weight:700">@f.Fee.Payee</div>
+                                <div class="muted" style="font-size:13px">@FeeLine(f, m.Today)</div>
+                            </div>
+                            <div style="text-align:right">
+                                <div class="tnum" style="font-weight:800;white-space:nowrap">@Fmt.Money(f.Fee.Amount)</div>
+                                @if (f.State == FeeState.AwaitingConfirmation)
+                                {
+                                    <button class="btn btn-primary btn-small" style="margin-top:4px" @onclick="() => MarkPaidAsync(f.Fee)">It went through</button>
+                                }
+                                else
+                                {
+                                    <button class="btn btn-primary btn-small" style="margin-top:4px" @onclick="() => MarkPaidAsync(f.Fee)">Mark paid</button>
+                                }
+                            </div>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+
+        @if (m.NextMilestone is not null || m.NextTrip is not null)
+        {
+            <section class="section grid-2" aria-label="Goals and trips">
+                @if (m.NextMilestone is { } g)
+                {
+                    <a class="card-link green" href="goals">
+                        <div class="kicker">Next milestone@(g.Milestone.TargetDate is { } td ? $", {Fmt.Date(td)}" : "")</div>
+                        <div style="font-weight:700;margin-top:4px;line-height:1.25">@g.Milestone.Title</div>
+                        <div class="muted" style="font-size:12px;margin-top:2px">@g.Goal.Title</div>
+                        <div class="progress"><span style="width:@((int)Math.Round((g.Goal.Progress ?? 0) * 100))%"></span></div>
+                    </a>
+                }
+                @if (m.NextTrip is { } trip && trip.Start is { } ts)
+                {
+                    var days = SgTime.DaysUntil(m.Today, ts);
+                    <a class="card-link blue" href="trips/@trip.Id">
+                        <div class="kicker">@trip.Name, @Fmt.Date(ts)</div>
+                        <div style="display:flex;align-items:baseline;gap:6px;margin-top:2px">
+                            @if (days > 0)
+                            {
+                                <span class="tnum" style="font-size:30px;font-weight:800;line-height:1">@days</span><span style="font-weight:700">@(days == 1 ? "day" : "days") to go</span>
+                            }
+                            else
+                            {
+                                <span style="font-size:22px;font-weight:800">On the trip</span>
+                            }
+                        </div>
+                        <div class="muted" style="font-size:13px;margin-top:6px">@(m.NextTripOpenItems == 0 ? "All pre-trip tasks done" : Fmt.Plural(m.NextTripOpenItems, "pre-trip task open", "pre-trip tasks open"))</div>
+                    </a>
+                }
+            </section>
+        }
+        @if (Demo) { <p class="faint" style="margin-top:18px">Demo mode: sample family and data.</p> }
+    </main>
+
+    <QuickAdd Members="m.Members" MeId="MeId" Today="m.Today" />
+    <TaskSheet Open="_task is not null" Task="_task" Members="m.Members" MeId="MeId" OnClose="() => _task = null" />
+    <EventSheet Open="_event is not null" Event="_event" Members="m.Members" OnClose="() => _event = null" />
+}
+
+@code {
+    [Inject] private Microsoft.Extensions.Options.IOptions<AppOptions> AppOptions { get; set; } = default!;
+    private HomeModel? _m;
+    private int? _filter;
+    private TaskItem? _task;
+    private CalendarEvent? _event;
+    private System.Threading.Timer? _tick;
+    private bool Demo => AppOptions.Value.DemoMode;
+
+    protected override IReadOnlyCollection<string> WatchTopics { get; } =
+        [Topics.Tasks, Topics.Fees, Topics.Goals, Topics.Trips, Topics.Calendar, Topics.Members];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await MemberData.IsSetUpAsync()) { Nav.NavigateTo("/setup"); return; }
+        await base.OnInitializedAsync();
+        // Move the "now" dot along without anyone touching the screen.
+        _tick = new System.Threading.Timer(_ => InvokeAsync(StateHasChanged), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    protected override async Task LoadAsync() => _m = await HomeData.BuildAsync();
+
+    private IReadOnlyList<CalendarEvent> Filter(IReadOnlyList<CalendarEvent> events) =>
+        _filter is not { } id ? events : events.Where(e => e.IsForEveryone || e.MemberIds.Contains(id)).ToList();
+
+    private IEnumerable<TaskItem> FilterTasks(IEnumerable<TaskItem> tasks) =>
+        _filter is not { } id ? tasks : tasks.Where(t => t.AssigneeId == id || t.ChildTagId == id);
+
+    private void OpenTask(TaskItem t) => _task = t;
+    private void OpenEvent(CalendarEvent e) => _event = e;
+
+    private async Task ToggleAsync(TaskItem t)
+    {
+        var r = await Tasks.ToggleDoneAsync(t.Id, MeId);
+        await LoadAsync();
+        if (r.IsDone)
+            Toasts.Show(r.CreatedNextId is null ? $"Done: {t.Title}" : $"Done. Next one added.", async () =>
+            {
+                await Tasks.UndoDoneAsync(t.Id, r.CreatedNextId, MeId);
+                await LoadAsync();
+                StateHasChanged();
+            });
+    }
+
+    private static string FeeLine(FeeDue f, DateOnly today)
+    {
+        var due = f.Fee.CurrentDue;
+        var when = due is { } d ? (d == today ? "today" : d < today ? $"was due {Fmt.Date(d)}" : Fmt.Date(d)) : "";
+        return f.State switch
+        {
+            FeeState.AwaitingConfirmation => $"Auto-debit {when}. Did it go through?",
+            FeeState.Overdue => $"{Fee.MethodName(f.Fee.Method)}, overdue, {when}",
+            _ => $"{Fee.MethodName(f.Fee.Method)}, {when}",
+        };
+    }
+
+    private async Task MarkPaidAsync(Fee fee)
+    {
+        var p = await Fees.MarkPaidAsync(fee.Id, MeId);
+        await LoadAsync();
+        Toasts.Show($"{fee.Payee} marked paid", async () =>
+        {
+            await Fees.UndoPaidAsync(p.Id, MeId);
+            await LoadAsync();
+            StateHasChanged();
+        });
+    }
+
+    public override void Dispose()
+    {
+        _tick?.Dispose();
+        base.Dispose();
+    }
+}

@@ -1,0 +1,27 @@
+@inherits LayoutComponentBase
+
+<div class="app">
+    <ErrorBoundary @ref="_boundary">
+        <ChildContent>@Body</ChildContent>
+        <ErrorContent>
+            <div class="page">
+                <h1 class="page-title">Something went wrong</h1>
+                <p class="page-sub">This screen hit a problem. Nothing you saved is lost.</p>
+                <button class="btn btn-primary" style="margin-top:16px" @onclick="Recover">Try again</button>
+            </div>
+        </ErrorContent>
+    </ErrorBoundary>
+    <TabBar />
+    <ToastHost />
+</div>
+
+<div id="blazor-error-ui" data-nosnippet>
+    The connection had a problem.
+    <a href="." class="reload">Reload</a>
+    <span class="dismiss">✕</span>
+</div>
+
+@code {
+    private ErrorBoundary? _boundary;
+    private void Recover() => _boundary?.Recover();
+}

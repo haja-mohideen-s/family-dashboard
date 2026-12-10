@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FamilyDashboard.Core/FamilyDashboard.Core.csproj" />
+    <Project Path="src/FamilyDashboard.Infrastructure/FamilyDashboard.Infrastructure.csproj" />
+    <Project Path="src/FamilyDashboard.Web/FamilyDashboard.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FamilyDashboard.Core.Tests/FamilyDashboard.Core.Tests.csproj" />
+    <Project Path="tests/FamilyDashboard.Web.Tests/FamilyDashboard.Web.Tests.csproj" />
+  </Folder>
+</Solution>

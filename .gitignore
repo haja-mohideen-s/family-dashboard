@@ -1,0 +1,16 @@
+bin/
+obj/
+*.user
+.vs/
+.idea/
+/data/
+/src/FamilyDashboard.Web/data/
+*.db
+*.db-shm
+*.db-wal
+appsettings.*.local.json
+secrets/
+TestResults/
+*.local.json
+service-account*.json
+.env

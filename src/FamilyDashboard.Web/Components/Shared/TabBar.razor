@@ -1,0 +1,47 @@
+@implements IDisposable
+@inject NavigationManager Nav
+
+<nav class="tabbar" aria-label="Main">
+    <div class="tabbar-inner">
+        @foreach (var t in Tabs)
+        {
+            <a href="@t.Href" class="@(IsActive(t) ? "active" : null)" aria-current="@(IsActive(t) ? "page" : null)">
+                <Icon Name="@t.Icon" Size="22" Stroke="@(IsActive(t) ? 2.4 : 2)" />
+                @t.Label
+            </a>
+        }
+    </div>
+</nav>
+
+@code {
+    private sealed record Tab(string Href, string Label, string Icon, string[] Prefixes);
+
+    private static readonly Tab[] Tabs =
+    [
+        new("", "Home", "home", [""]),
+        new("calendar", "Calendar", "calendar", ["calendar"]),
+        new("tasks", "Tasks", "tasks", ["tasks"]),
+        new("grocery", "Grocery", "grocery", ["grocery"]),
+        new("more", "More", "more", ["more", "fees", "goals", "trips", "settings"]),
+    ];
+
+    private string _path = "";
+
+    protected override void OnInitialized()
+    {
+        _path = Path(Nav.Uri);
+        Nav.LocationChanged += OnLocation;
+    }
+
+    private string Path(string uri) => Nav.ToBaseRelativePath(uri).Split('?', '#')[0].Split('/')[0];
+
+    private bool IsActive(Tab t) => t.Prefixes.Contains(_path);
+
+    private void OnLocation(object? s, LocationChangedEventArgs e)
+    {
+        _path = Path(e.Location);
+        StateHasChanged();
+    }
+
+    public void Dispose() => Nav.LocationChanged -= OnLocation;
+}

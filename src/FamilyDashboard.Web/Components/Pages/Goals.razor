@@ -1,0 +1,163 @@
+@page "/goals"
+@attribute [Authorize(Policy = Policies.Adult)]
+@inherits LivePage
+@inject GoalService GoalData
+@inject MemberService MemberData
+
+<PageTitle>Goals</PageTitle>
+
+<main class="page">
+    <a class="back" href="more"><Icon Name="left" Size="18" /> More</a>
+    <header class="page-head">
+        <div>
+            <h1 class="page-title">Goals</h1>
+            <p class="page-sub">Next review @Fmt.LongDate(GoalReview.NextReview(Today)). It goes on the Family calendar.</p>
+        </div>
+    </header>
+
+    <MemberChips Members="_members" @bind-Selected="_filter" Label="Show goals for" />
+
+    @if (Loaded && Visible.Count == 0)
+    {
+        <div class="empty" style="margin-top:16px">No goals yet. Add one with the + button.</div>
+    }
+    <ul class="stack" style="margin-top:16px;gap:10px">
+        @foreach (var g in Visible)
+        {
+            var owner = _members.FirstOrDefault(m => m.Id == g.OwnerMemberId);
+            var pct = (int)Math.Round((g.Progress ?? 0) * 100);
+            <li class="list-card" @key="g.Id" style="@Fmt.Vars(owner)">
+                <div class="row-between" style="align-items:flex-start">
+                    <button class="task-main" style="padding:0" @onclick="() => Edit(g)">
+                        <span class="pill">@g.Category</span>
+                        <span class="tag" style="margin-left:4px">@(owner?.Name ?? "Family")</span>
+                        <div class="h3" style="font-size:18px;margin-top:6px">@g.Title</div>
+                        @if (!string.IsNullOrEmpty(g.Why)) { <div class="muted" style="font-size:13px;margin-top:2px">@g.Why</div> }
+                    </button>
+                    <div style="text-align:right;flex:none">
+                        <div class="tnum" style="font-size:24px;font-weight:800">@pct%</div>
+                        @if (g.TargetDate is { } td) { <div class="faint">by @Fmt.Date(td)</div> }
+                    </div>
+                </div>
+                <div class="progress"><span style="width:@pct%"></span></div>
+                @if (g.Milestones.Count > 0)
+                {
+                    <ul class="stack" style="margin-top:8px;gap:0">
+                        @foreach (var ms in g.Milestones.OrderBy(x => x.SortOrder))
+                        {
+                            var next = g.NextMilestone?.Id == ms.Id;
+                            <li class="g-item @(ms.IsDone ? "checked" : null)" style="border:0">
+                                <button class="check @(ms.IsDone ? "on" : null)" aria-label="@(ms.IsDone ? "Mark not done" : "Mark done"): @ms.Title" @onclick="() => ToggleAsync(ms)">
+                                    <span>@if (ms.IsDone) { <Icon Name="check" Size="16" Stroke="3.2" /> }</span>
+                                </button>
+                                <span class="task-main" style="padding:6px 0">
+                                    <span class="task-title" style="@(next ? "font-weight:800" : "font-weight:600")">@ms.Title</span>
+                                    @if (ms.TargetDate is { } mt) { <span class="qty">@Fmt.Date(mt)</span> }
+                                    @if (next) { <span class="pill good" style="margin-left:6px">Next</span> }
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </li>
+        }
+    </ul>
+</main>
+
+<button class="fab" aria-label="New goal" @onclick="NewGoal"><Icon Name="plus" Size="26" Stroke="2.5" /></button>
+
+<Sheet Open="_draft is not null" Title="@(_draft?.Id == 0 ? "New goal" : "Edit goal")" OnClose="() => _draft = null">
+    @if (_draft is { } d)
+    {
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            <label class="field"><span>Goal</span><input @bind="d.Title" maxlength="150" placeholder="e.g. Ilyas swims 50 m" /></label>
+            <div class="two">
+                <label class="field"><span>Whose</span>
+                    <select @bind="d.OwnerMemberId"><option value="">Family</option>@foreach (var m in _members) { <option value="@m.Id">@m.Name</option> }</select></label>
+                <label class="field"><span>Kind</span>
+                    <select @bind="d.Category">@foreach (var c in Enum.GetValues<GoalCategory>()) { <option value="@c">@c</option> }</select></label>
+            </div>
+            <label class="field"><span>Target date</span><input type="date" @bind="d.TargetDate" /></label>
+            <label class="field"><span>Why it matters</span><textarea @bind="d.Why" maxlength="500"></textarea></label>
+            <div class="field">
+                <span>Milestones</span>
+                @foreach (var ms in d.Milestones)
+                {
+                    var item = ms;
+                    <div style="display:flex;gap:6px;margin-top:6px">
+                        <input class="input" @bind="item.Title" placeholder="Milestone" maxlength="150" style="flex:2" aria-label="Milestone" />
+                        <input class="input" type="date" @bind="item.TargetDate" style="flex:1;min-width:0" aria-label="Milestone date" />
+                        <button type="button" class="icon-btn" aria-label="Remove milestone" @onclick="() => d.Milestones.Remove(item)"><Icon Name="close" Size="16" /></button>
+                    </div>
+                }
+                <button type="button" class="btn btn-small" style="margin-top:8px;align-self:flex-start" @onclick="() => d.Milestones.Add(new Milestone())"><Icon Name="plus" Size="14" /> Add milestone</button>
+            </div>
+            @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+            <div class="sheet-actions">
+                @if (d.Id != 0) { <button type="button" class="btn btn-danger" style="flex:0 0 auto" @onclick="DeleteAsync"><Icon Name="trash" Size="18" /><span class="sr-only">Delete goal</span></button> }
+                <button type="button" class="btn" @onclick="() => _draft = null">Cancel</button>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </div>
+        </form>
+    }
+</Sheet>
+
+@code {
+    private List<Goal> _goals = [];
+    private List<Member> _members = [];
+    private int? _filter;
+    private Goal? _draft;
+    private string? _error;
+
+    protected override IReadOnlyCollection<string> WatchTopics { get; } = [Topics.Goals, Topics.Members];
+
+    protected override async Task LoadAsync()
+    {
+        _members = await MemberData.AllAsync();
+        _goals = await GoalData.ListAsync();
+    }
+
+    private List<Goal> Visible => _goals
+        .Where(g => _filter is not { } id || g.OwnerMemberId == id || g.OwnerMemberId is null)
+        .OrderBy(g => g.Progress >= 1 ? 1 : 0).ThenBy(g => g.TargetDate ?? DateOnly.MaxValue).ToList();
+
+    private void NewGoal() { _error = null; _draft = new Goal { Category = GoalCategory.Family, Milestones = [new Milestone()] }; }
+
+    private void Edit(Goal g)
+    {
+        _error = null;
+        _draft = new Goal
+        {
+            Id = g.Id, Title = g.Title, OwnerMemberId = g.OwnerMemberId, Category = g.Category, TargetDate = g.TargetDate, Why = g.Why, ReviewDate = g.ReviewDate,
+            Milestones = g.Milestones.OrderBy(m => m.SortOrder).Select(m => new Milestone { Id = m.Id, Title = m.Title, TargetDate = m.TargetDate, IsDone = m.IsDone }).ToList(),
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            await GoalData.SaveAsync(_draft!, MeId);
+            Toasts.Show("Goal saved");
+            _draft = null;
+            await LoadAsync();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or FamilyDashboard.Core.Safety.SensitiveDataException) { _error = ex.Message; }
+    }
+
+    private async Task ToggleAsync(Milestone ms)
+    {
+        await GoalData.ToggleMilestoneAsync(ms.Id, MeId);
+        await LoadAsync();
+        if (!ms.IsDone) Toasts.Show($"Milestone done: {ms.Title}");
+    }
+
+    private async Task DeleteAsync()
+    {
+        await GoalData.DeleteAsync(_draft!.Id, MeId);
+        _draft = null;
+        await LoadAsync();
+        Toasts.Show("Goal deleted");
+    }
+}

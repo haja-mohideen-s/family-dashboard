@@ -1,0 +1,36 @@
+<section class="day-block" aria-label="@Fmt.LongDate(Day)">
+    <div class="day-head @(Day == Today ? "today" : null)">
+        <span class="d">@(Day == Today ? "Today" : Day == Today.AddDays(1) ? "Tomorrow" : Day.ToString("dddd", System.Globalization.CultureInfo.InvariantCulture))</span>
+        <span class="muted" style="font-size:13px">@Fmt.DayMonth(Day)</span>
+        @if (Note is not null) { <span class="note">@Note</span> }
+    </div>
+    @if (Events.Count == 0)
+    {
+        @if (ShowEmpty) { <p class="faint" style="margin:8px 0">Nothing planned.</p> }
+    }
+    else
+    {
+        @foreach (var e in Events)
+        {
+            <button class="ev" style="@Fmt.Vars(Fmt.EventColour(e, Members))" @onclick="() => OnOpen.InvokeAsync(e)">
+                <span class="bar @(e.IsForEveryone && e.Calendar == CalendarKind.Family ? "shared" : null)"></span>
+                <span class="when tnum">@(e.AllDay ? "All day" : Fmt.Time(e.Start))</span>
+                <span class="what">
+                    <strong>@e.Title</strong>
+                    <span class="muted" style="font-size:13px">@Fmt.Who(e, Members)@(string.IsNullOrEmpty(e.Location) ? "" : $" · {e.Location}")</span>
+                    @if (e.Calendar != CalendarKind.Family) { <span class="src"> · @Fmt.CalendarName(e.Calendar)</span> }
+                </span>
+            </button>
+        }
+    }
+</section>
+
+@code {
+    [Parameter] public DateOnly Day { get; set; }
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public IReadOnlyList<CalendarEvent> Events { get; set; } = [];
+    [Parameter] public IReadOnlyList<Member> Members { get; set; } = [];
+    [Parameter] public string? Note { get; set; }
+    [Parameter] public bool ShowEmpty { get; set; }
+    [Parameter] public EventCallback<CalendarEvent> OnOpen { get; set; }
+}

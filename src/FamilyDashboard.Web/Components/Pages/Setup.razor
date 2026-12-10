@@ -1,0 +1,106 @@
+@page "/setup"
+@attribute [Authorize(Policy = Policies.Setup)]
+@inject MemberService MemberData
+@inject CurrentUser Me
+@inject NavigationManager Nav
+
+<PageTitle>Set up the family</PageTitle>
+
+<main class="page">
+    <h1 class="page-title">Set up the family</h1>
+    <p class="page-sub">Two adults sign in with Google. Children are names and colours only, no accounts.</p>
+
+    @if (_done)
+    {
+        <div class="empty" style="margin-top:16px">The family is already set up.</div>
+        <a class="btn btn-primary" style="margin-top:12px" href="/" data-enhance-nav="false">Go to Home</a>
+    }
+    else
+    {
+        <form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+            @for (var i = 0; i < _people.Count; i++)
+            {
+                var p = _people[i];
+                var index = i;
+                <section class="list-card" style="margin-top:14px">
+                    <div class="row-between">
+                        <div class="h3">@(p.IsAdult ? (index == 0 ? "You (Parent 1, admin)" : "Parent 2") : $"Child {index - 1}")</div>
+                        @if (!p.IsAdult) { <button type="button" class="btn-text" @onclick="() => _people.RemoveAt(index)">Remove</button> }
+                    </div>
+                    <label class="field"><span>Name</span><input @bind="p.Name" maxlength="40" /></label>
+                    @if (p.IsAdult)
+                    {
+                        <label class="field"><span>Google email</span><input type="email" @bind="p.GoogleEmail" maxlength="120" readonly="@(index == 0 && _lockEmail)" /></label>
+                    }
+                    else
+                    {
+                        <label class="field"><span>School level</span><input @bind="p.SchoolLevel" placeholder="e.g. P5" maxlength="10" /></label>
+                    }
+                    <div class="field">
+                        <span>Colour</span>
+                        <div class="swatches">
+                            @foreach (var (hex, name) in MemberPalette.Colours)
+                            {
+                                var taken = _people.Any(x => x != p && x.Colour == hex);
+                                <button type="button" class="swatch" style="--c:@hex" aria-label="@name" aria-pressed="@(p.Colour == hex ? "true" : "false")" disabled="@taken" @onclick="() => p.Colour = hex"></button>
+                            }
+                        </div>
+                    </div>
+                </section>
+            }
+            @if (_people.Count < MemberPalette.Colours.Count)
+            {
+                <button type="button" class="btn btn-small" style="margin-top:12px" @onclick="AddChild"><Icon Name="plus" Size="14" /> Add a child</button>
+            }
+            @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+            <button type="submit" class="btn btn-primary btn-block" style="margin-top:20px" disabled="@_busy">Save and start</button>
+        </form>
+    }
+</main>
+
+@code {
+    private List<Member> _people = [];
+    private string? _error;
+    private bool _busy, _done, _lockEmail;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _done = await MemberData.IsSetUpAsync();
+        var email = (await Me.PrincipalAsync()).FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value;
+        _lockEmail = email is not null && !email.EndsWith("@localhost");
+        var c = MemberPalette.Colours;
+        _people =
+        [
+            new() { Role = MemberRole.Adult, Colour = c[0].Hex, GoogleEmail = _lockEmail ? email : null },
+            new() { Role = MemberRole.Adult, Colour = c[1].Hex },
+            new() { Role = MemberRole.Child, Colour = c[2].Hex },
+            new() { Role = MemberRole.Child, Colour = c[3].Hex },
+        ];
+    }
+
+    private void AddChild()
+    {
+        var free = MemberPalette.Colours.First(x => _people.All(p => p.Colour != x.Hex)).Hex;
+        _people.Add(new Member { Role = MemberRole.Child, Colour = free });
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        var adults = _people.Where(p => p.IsAdult).ToList();
+        if (adults.Select(a => a.GoogleEmail?.Trim().ToLowerInvariant()).Distinct().Count() != adults.Count)
+        {
+            _error = "The two adults need different Google emails.";
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await MemberData.SetUpFamilyAsync(_people);
+            // Swap the setup sign-in for Parent 1's own.
+            Nav.NavigateTo("/auth/refresh", forceLoad: true);
+        }
+        catch (InvalidOperationException ex) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}
