@@ -68,6 +68,7 @@ npm run e2e
 | Trips | Ideas, plans, booked. Holiday-aware date picker that counts school days missed, bookings, packing list from a template, pre-trip tasks created for you. |
 | Settings | Members and colours, calendar status, MOE terms import, wall tablet pairing, trip templates. |
 | Wall mode | `/wall` on a kitchen tablet: big clock, horizontal transit line, to-dos, deadlines, coming up. Read-only, refreshes every 5 minutes, dark from 10 pm to 6 am. |
+| iPhone widget | Home Screen (small, medium, large) and Lock Screen widgets through the free Scriptable app: next event, tasks due, deadlines, fees and the next trip. Read-only and paired like the wall tablet. See [widgets/ios](widgets/ios/README.md). |
 
 The cron job (every 15 minutes) retries calendar events that failed to save (tasks, fees, trips),
 adds the quarterly goals review, and tidies expired codes and old change records.
@@ -88,6 +89,7 @@ src/routes       screens
 worker/          the Worker: API, sign-in, Google Calendar, cron, services
 migrations/      D1 schema and seed (2026–27 MOE terms, packing list, pre-trip tasks)
 static/          PWA manifest, icons, service worker
+widgets/ios/     iPhone widget script for Scriptable, and its setup steps
 tests/           unit tests (Vitest) and the end-to-end smoke test
 ```
 
@@ -174,10 +176,11 @@ Back up the database now and then:
 npm run backup
 ```
 
-### 6. Wall tablet
+### 6. Wall tablet and iPhone widgets
 
-On a parent's phone: Settings → Wall tablets → Pair a tablet. On the tablet, open `/wall/pair` and
-type the code. Remove a tablet in Settings to sign it out.
+On a parent's phone: Settings → Wall tablets and iPhone widgets → Pair. On the tablet, open `/wall/pair` and
+type the code. Remove a tablet in Settings to sign it out. For the iPhone widget, see
+[widgets/ios](widgets/ios/README.md).
 
 ## Status
 

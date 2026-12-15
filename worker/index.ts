@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { CALENDAR_KINDS, type CalendarKind } from '../src/lib/core/calendar';
 import { addDays, isIsoDate } from '../src/lib/core/dates';
 import { TRIP_STATUSES, type TripStatus } from '../src/lib/core/trips';
-import { endSession, googleCallback, googleStart, newPairingCode, pairWall, safeReturn, startSession, whoIs, type Who } from './auth';
+import { endSession, googleCallback, googleStart, newPairingCode, pairDevice, pairWall, safeReturn, startSession, whoIs, type Who } from './auth';
 import { all, first, run } from './db';
 import { isDemo, type Env } from './env';
 import { makeCtx, type Ctx } from './context';
@@ -17,6 +17,7 @@ import { buildHome } from './services/home';
 import * as members from './services/members';
 import * as tasks from './services/tasks';
 import * as trips from './services/trips';
+import { buildWidget } from './services/widget';
 
 type Vars = { ctx: Ctx; who: Who };
 type C = Context<{ Bindings: Env; Variables: Vars }>;
@@ -32,7 +33,8 @@ app.use('*', async (c, next) => {
 		demoReady = true;
 	}
 	// Writes must come from this site: JSON bodies plus a matching Origin header.
-	if (c.req.method !== 'GET' && c.req.method !== 'HEAD') {
+	// The widget pairing route sets no cookie and sends back a token, so it needs no Origin.
+	if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && new URL(c.req.url).pathname !== '/api/widget/pair') {
 		const origin = c.req.header('origin');
 		if (!origin || origin !== new URL(c.req.url).origin) return c.json({ error: 'This request came from another site.' }, 403);
 	}
@@ -327,6 +329,12 @@ app.post('/api/wall/pair', async (c) => {
 	await pairWall(c, c.get('ctx'), String(b.code ?? ''));
 	return ok(c);
 });
+/** The iPhone widget: trade a pairing code for a read-only token, then read the summary with it. */
+app.post('/api/widget/pair', async (c) => {
+	const b = await body(c);
+	return c.json(await pairDevice(c, c.get('ctx'), String(b.code ?? '')));
+});
+app.get('/api/widget', async (c) => c.json(await buildWidget(viewer(c))));
 app.delete('/api/wall/devices/:id', async (c) => {
 	const ctx = adult(c);
 	await run(ctx.db, 'UPDATE wall_devices SET revoked_at = ? WHERE id = ?', ctx.nowIso, id(c));

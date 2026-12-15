@@ -57,7 +57,7 @@
 		pair = (await attempt(() => api.post<{ code: string; expiresAt: string }>('/api/wall/codes', { name: deviceName }))) ?? null;
 	}
 	async function revoke(id: number) {
-		await attempt(() => api.del(`/api/wall/devices/${id}`), 'Tablet removed');
+		await attempt(() => api.del(`/api/wall/devices/${id}`), 'Removed');
 		await load();
 	}
 	const seen = (iso: string | null) => (iso ? `${shortDate(utcToSgDate(iso))}, ${clock(utcToSgTime(iso))}` : 'never');
@@ -149,8 +149,8 @@
 		</section>
 
 		<section class="section">
-			<h2 class="h2">Wall tablets</h2>
-			<p class="faint" style="margin:2px 0 8px">A paired tablet can only show wall mode. It can't change anything.</p>
+			<h2 class="h2">Wall tablets and iPhone widgets</h2>
+			<p class="faint" style="margin:2px 0 8px">A paired tablet or widget can only read. It can't change anything.</p>
 			<ul class="stack">
 				{#each s.devices as d (d.id)}
 					<li class="card row-between">
@@ -161,15 +161,15 @@
 			</ul>
 			{#if pair}
 				<div class="list-card" style="margin-top:8px">
-					<p style="margin:0">On the tablet, open <strong>{location.origin}/wall/pair</strong> and enter:</p>
+					<p style="margin:0">On a tablet, open <strong>{location.origin}/wall/pair</strong>. For the iPhone widget, run the script in Scriptable. Then enter:</p>
 					<div class="code" style="margin:8px 0">{pair.code}</div>
 					<p class="faint" style="margin:0">Works once, for 10 minutes.</p>
 					<button class="btn btn-small" style="margin-top:8px" onclick={() => ((pair = null), load())}>Done</button>
 				</div>
 			{:else}
 				<div class="add-bar">
-					<input class="input" bind:value={deviceName} placeholder="Tablet name, e.g. Kitchen" maxlength="40" aria-label="Tablet name" />
-					<button class="btn btn-primary" onclick={startPair}>Pair a tablet</button>
+					<input class="input" bind:value={deviceName} placeholder="Name, e.g. Kitchen or Mira's iPhone" maxlength="40" aria-label="Device name" />
+					<button class="btn btn-primary" onclick={startPair}>Pair</button>
 				</div>
 			{/if}
 		</section>

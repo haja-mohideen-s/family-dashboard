@@ -103,7 +103,11 @@ export async function whoIs(c: Context, ctx: Ctx): Promise<Who> {
 			if (m && (isDemo(ctx.env) || m.googleEmail === s.e)) who.member = m;
 		}
 	}
-	if (!who.member) who.wallDeviceId = await checkWall(ctx, getCookie(c, WALL_COOKIE));
+	if (!who.member) {
+		// A paired device sends its token as a cookie (wall tablet) or a bearer header (iPhone widget).
+		const bearer = c.req.header('authorization')?.match(/^Bearer\s+(\S+)$/i)?.[1];
+		who.wallDeviceId = await checkWall(ctx, getCookie(c, WALL_COOKIE) ?? bearer);
+	}
 	return who;
 }
 
@@ -193,8 +197,11 @@ export async function newPairingCode(ctx: Ctx, name: string): Promise<{ code: st
 
 const MAX_ATTEMPTS = 10;
 
-/** Trades a pairing code for a device cookie. Limited to 10 tries per IP per 15 minutes. */
-export async function pairWall(c: Context, ctx: Ctx, codeIn: string): Promise<void> {
+/**
+ * Trades a pairing code for a read-only device token ("id.token"). Wall tablets keep it in a cookie,
+ * the iPhone widget in its keychain. Limited to 10 tries per IP per 15 minutes.
+ */
+export async function pairDevice(c: Context, ctx: Ctx, codeIn: string): Promise<{ token: string; name: string }> {
 	const ip = c.req.header('cf-connecting-ip') ?? 'local';
 	const since = new Date(Date.parse(ctx.nowIso) - 15 * 60_000).toISOString();
 	const tries = await first<{ n: number }>(ctx.db, 'SELECT COUNT(*) AS n FROM pair_attempts WHERE ip = ? AND at > ?', ip, since);
@@ -207,7 +214,13 @@ export async function pairWall(c: Context, ctx: Ctx, codeIn: string): Promise<vo
 	const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
 	const r = await run(ctx.db, 'INSERT INTO wall_devices (name, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?)', pairing.deviceName, await sha256(token), ctx.nowIso, ctx.nowIso);
 	await run(ctx.db, 'DELETE FROM wall_pairing_codes WHERE code = ?', code);
-	setCookie(c, WALL_COOKIE, `${r.meta.last_row_id}.${token}`, cookieOpts(c, WALL_DAYS));
+	return { token: `${r.meta.last_row_id}.${token}`, name: pairing.deviceName };
+}
+
+/** Pairs a wall tablet and keeps its token in a cookie. */
+export async function pairWall(c: Context, ctx: Ctx, codeIn: string): Promise<void> {
+	const { token } = await pairDevice(c, ctx, codeIn);
+	setCookie(c, WALL_COOKIE, token, cookieOpts(c, WALL_DAYS));
 }
 
 async function checkWall(ctx: Ctx, cookie: string | undefined): Promise<number | null> {
