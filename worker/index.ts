@@ -299,6 +299,7 @@ app.delete('/api/packing/:id', async (c) => {
 // --- Spending ---
 
 app.get('/api/spending', async (c) => c.json(await spending.spendingData(adult(c))));
+app.post('/api/spending/read', async (c) => c.json(await spending.readStatement(adult(c), await body(c))));
 app.post('/api/spending/import', async (c) => c.json(await spending.importRows(adult(c), await body(c))));
 app.delete('/api/spending/imports/:id', async (c) => c.json({ removed: await spending.undoImport(adult(c), id(c)) }));
 app.put('/api/spending/transactions/:id', async (c) => c.json(await spending.tagTransaction(adult(c), id(c), await body(c))));

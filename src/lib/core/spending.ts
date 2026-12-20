@@ -1,4 +1,4 @@
-import { addMonths, firstOfMonth, isIsoDate, LONG_MONTH_NAMES, MONTH_NAMES, parts, ymd, type IsoDate } from './dates';
+import { addDays, addMonths, firstOfMonth, isIsoDate, LONG_MONTH_NAMES, MONTH_NAMES, parts, ymd, type IsoDate } from './dates';
 import { money } from './fees';
 
 /**
@@ -463,6 +463,166 @@ export function applyMapping(rows: string[][], mapping: Mapping): { rows: Parsed
 	return { rows: out, skipped };
 }
 
+// ---------------------------------------------------------------------------
+// Statements: text that isn't a clean table, such as a PDF statement saved as text.
+// Workers AI reads it into StatementRow; the rules below check every row against the file.
+// ---------------------------------------------------------------------------
+
+/** A transaction as read from a statement, with each field as written in the text. */
+export interface StatementRow {
+	date: string;
+	payee: string;
+	details: string;
+	/** As written, with any CR, DR or minus sign: '891.65 CR'. */
+	amount: string;
+	direction: Direction | null;
+}
+
+/** Balances, totals and other summary lines that look like transactions but aren't. */
+const SUMMARY = /\b(previous|opening|closing|new|current|outstanding|statement)? ?balance\b|\bsub-? ?total\b|^total\b|\btotal:|minimum (payment|amount)|payment due|credit limit|amount due/i;
+
+/** A transaction date at the start of a line: '10 JUN', '10 Jun 2026', '10/06', '10/06/26', '2026-06-10', 'Jun 10'. */
+const DATE_TOKEN = String.raw`\d{4}-\d{2}-\d{2}|\d{1,2}[ -]?[A-Za-z]{3,9}(?:[ -]?\d{4}|[ -]\d{2}(?![\d.,]))?|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?|[A-Za-z]{3,9} \d{1,2}(?:,? \d{4})?`;
+const AMOUNT_TOKEN = String.raw`\(?[-+]?(?:S\$|SGD ?)?\d[\d,]*\.\d{2}\)?-?(?: ?(?:CR|DR)\b\.?)?`;
+const STATEMENT_LINE = new RegExp(String.raw`^\s*(${DATE_TOKEN})\s+(?:(?:${DATE_TOKEN})\s+)?(.+?)\s+(${AMOUNT_TOKEN})\s*$`, 'i');
+const BARE_AMOUNT = new RegExp(String.raw`^${AMOUNT_TOKEN}$`, 'i');
+
+/** Splits table borders (│ | tab) and runs of spaces into cells. */
+function statementCells(text: string): string[] {
+	return text
+		.split(/\s*[│┃|\t]\s*|\s{2,}/)
+		.map((c) => c.trim())
+		.filter(Boolean);
+}
+
+/**
+ * A date that may have no year ('10 JUN', 'Jun 10', '10/06'). Without a year it takes the latest
+ * year that keeps the date no more than 7 days after today, as statements list past spending.
+ */
+export function statementDate(text: string, today: IsoDate, order: DateOrder = 'dmy'): IsoDate | null {
+	const s = text.trim().toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ');
+	const full = parseDate(s, order);
+	if (full) return full;
+	let m = s.match(/^(\d{1,2})[ -]?([a-z]{3,9})\.?$/);
+	let month = 0;
+	let day = 0;
+	if (m && MONTHS[m[2].slice(0, 3)]) [month, day] = [MONTHS[m[2].slice(0, 3)], +m[1]];
+	else if ((m = s.match(/^([a-z]{3,9})\.? (\d{1,2})$/)) && MONTHS[m[1].slice(0, 3)]) [month, day] = [MONTHS[m[1].slice(0, 3)], +m[2]];
+	else if ((m = s.match(/^(\d{1,2})[/.](\d{1,2})$/))) [month, day] = order === 'dmy' ? [+m[2], +m[1]] : [+m[1], +m[2]];
+	else return null;
+	const latest = addDays(today, 7);
+	const [y] = parts(today);
+	const thisYear = validDate(y, month, day);
+	if (thisYear && thisYear <= latest) return thisYear;
+	return validDate(y - 1, month, day);
+}
+
+/** The file's text cut into parts small enough for one Workers AI call, with long numbers masked. */
+export function statementParts(text: string, maxLines = 60, maxChars = 6000): string[] {
+	const lines = maskNumbers(text.replace(/^\uFEFF/, ''))
+		.split(/\r\n|\n|\r/)
+		.map((l) => l.replace(/\s+$/, ''))
+		.filter((l) => l.trim());
+	const out: string[] = [];
+	let part: string[] = [];
+	let size = 0;
+	for (const line of lines) {
+		const l = line.slice(0, 400);
+		if (part.length && (part.length >= maxLines || size + l.length > maxChars)) {
+			out.push(part.join('\n'));
+			part = [];
+			size = 0;
+		}
+		part.push(l);
+		size += l.length + 1;
+	}
+	if (part.length) out.push(part.join('\n'));
+	return out;
+}
+
+/** How many lines start with a date and end with an amount: a check on what the AI read. */
+export function countStatementLines(text: string): number {
+	return text.split(/\r\n|\n|\r/).filter((l) => {
+		const m = l.match(STATEMENT_LINE);
+		return m && !SUMMARY.test(m[2]);
+	}).length;
+}
+
+const digitsOf = (amount: string) => amount.replace(/[^\d.]/g, '').replace(/^0+(?=\d)/, '');
+
+/** Adds `seq` (the count of identical rows before each one), as applyMapping does. */
+function withSeq(rows: Omit<ParsedRow, 'seq'>[]): ParsedRow[] {
+	const seen = new Map<string, number>();
+	return rows.map((r) => {
+		const key = [r.date, r.amountCents, r.direction, r.payee.toLowerCase(), r.description.toLowerCase()].join('|');
+		const seq = seen.get(key) ?? 0;
+		seen.set(key, seq + 1);
+		return { ...r, seq };
+	});
+}
+
+/**
+ * Checks the rows Workers AI read from a statement and turns them into transactions. A row is left
+ * out when it is a balance or total, its date or amount can't be read, or its amount isn't in the file
+ * (so a made-up row can't get in). CR or a minus sign on the amount wins over the AI's direction.
+ */
+export function fromStatementRows(found: StatementRow[], source: string, today: IsoDate, order: DateOrder = 'dmy'): { rows: ParsedRow[]; skipped: Skipped[] } {
+	const out: Omit<ParsedRow, 'seq'>[] = [];
+	const skipped: Skipped[] = [];
+	const haystack = source.replace(/,/g, '');
+	found.forEach((f, i) => {
+		const payee = maskNumbers(String(f.payee ?? '')).replace(/\s+/g, ' ').trim().slice(0, 120);
+		const description = maskNumbers(String(f.details ?? '')).replace(/\s+/g, ' ').trim().slice(0, 300);
+		const text = [f.date, payee, description, f.amount].filter(Boolean).join(' · ').slice(0, 120);
+		const line = i + 1;
+		if (!payee) return skipped.push({ line, text, reason: 'No payee' });
+		if (SUMMARY.test(payee)) return skipped.push({ line, text, reason: 'Balance or total' });
+		const date = statementDate(String(f.date ?? ''), today, order);
+		if (!date) return skipped.push({ line, text, reason: 'No date' });
+		const amount = parseAmount(String(f.amount ?? ''));
+		if (!amount || amount.cents === 0) return skipped.push({ line, text, reason: 'No amount' });
+		const digits = digitsOf(String(f.amount));
+		if (!new RegExp(String.raw`(?:^|[^\d.])0*${escapeRe(digits)}(?![\d])`).test(haystack)) return skipped.push({ line, text, reason: 'Amount not found in the file' });
+		const direction: Direction = amount.hint ?? (amount.cents < 0 ? 'credit' : f.direction === 'credit' ? 'credit' : 'debit');
+		out.push({ date, payee, description, amountCents: Math.abs(amount.cents), direction, bankCategory: '' });
+	});
+	return { rows: withSeq(out), skipped };
+}
+
+/**
+ * Reads a card statement line by line without AI: a date (the year may be missing), a description
+ * and one amount, with CR (or a minus sign) for money in. Used when Workers AI isn't available.
+ * A line that ends in two bare amounts (an amount and a balance) is skipped rather than guessed.
+ */
+export function parseStatementLines(text: string, today: IsoDate, order: DateOrder = 'dmy'): { rows: ParsedRow[]; skipped: Skipped[] } {
+	const out: Omit<ParsedRow, 'seq'>[] = [];
+	const skipped: Skipped[] = [];
+	maskNumbers(text)
+		.split(/\r\n|\n|\r/)
+		.forEach((raw, i) => {
+			const line = i + 1;
+			const flat = raw.replace(/[│┃|\t]/g, '  ').replace(/\s+$/, '');
+			const display = statementCells(flat).join(' · ').slice(0, 120);
+			const m = flat.match(STATEMENT_LINE);
+			if (!m) {
+				if (new RegExp(String.raw`(?:^|\s)${AMOUNT_TOKEN}\s*$`, 'i').test(flat)) skipped.push({ line, text: display, reason: SUMMARY.test(flat) ? 'Balance or total' : 'No date' });
+				return;
+			}
+			const cells = statementCells(m[2]);
+			if (cells.length && SUMMARY.test(cells.join(' '))) return skipped.push({ line, text: display, reason: 'Balance or total' });
+			if (cells.length > 1 && BARE_AMOUNT.test(cells[cells.length - 1])) return skipped.push({ line, text: display, reason: 'More than one amount' });
+			const date = statementDate(m[1], today, order);
+			const amount = parseAmount(m[3]);
+			if (!date) return skipped.push({ line, text: display, reason: 'No date' });
+			if (!amount || amount.cents === 0) return skipped.push({ line, text: display, reason: 'No amount' });
+			const payee = (cells[0] ?? '').slice(0, 120);
+			if (!payee) return skipped.push({ line, text: display, reason: 'No payee' });
+			const direction: Direction = amount.hint ?? (amount.cents < 0 ? 'credit' : 'debit');
+			out.push({ date, payee, description: cells.slice(1).join(' · ').slice(0, 300), amountCents: Math.abs(amount.cents), direction, bankCategory: '' });
+		});
+	return { rows: withSeq(out), skipped };
+}
+
 /** A stable id for a transaction, so importing an overlapping file twice adds nothing. */
 export function fingerprint(r: Pick<ParsedRow, 'date' | 'amountCents' | 'direction' | 'payee' | 'description' | 'seq'>): string {
 	const key = [r.date, r.amountCents, r.direction, normalizePayee(r.payee), r.description.toLowerCase().replace(/\s+/g, ' ').trim(), r.seq].join('|');
@@ -525,11 +685,11 @@ export function matchRule(payee: string, rules: Rule[]): Rule | null {
  * (GrabFood is Dining out before Grab is Transport). Used when Workers AI isn't available.
  */
 export const KEYWORDS: [string, string[]][] = [
-	['Transfers', ['funds transfer', 'fund transfer', 'transfer to own', 'own account', 'credit card payment', 'card payment', 'bill payment visa', 'bill payment mastercard', 'payment thank you', 'top up', 'topup', 'top-up', 'ibg', 'fast transfer', 'interbank', 'giro to own']],
+	['Transfers', ['funds transfer', 'fund transfer', 'transfer to own', 'own account', 'credit card payment', 'card payment', 'bill payment visa', 'bill payment mastercard', 'payment thank you', 'top up', 'topup', 'top-up', 'ibg', 'fast transfer', 'interbank', 'giro to own', 'youtrip', 'revolut', 'wise.com']],
 	['Income', ['salary', 'payroll', 'sal ', 'bonus', 'dividend', 'interest earned', 'interest credit', 'cpf refund', 'gst voucher', 'cdc voucher', 'baby bonus']],
 	['Dining out', ['grabfood', 'grab food', 'foodpanda', 'deliveroo', 'restaurant', 'cafe', 'café', 'coffee', 'starbucks', 'toast box', 'ya kun', 'mcdonald', 'kfc', 'burger', 'pizza', 'kopitiam', 'koufu', 'food court', 'foodcourt', 'hawker', 'bakery', 'bread', 'din tai fung', 'subway', 'jollibee', 'sushi', 'ramen', 'bbq', 'bistro', 'eatery', 'dining', 'food', 'drink', 'bubble tea', 'liho', 'koi', 'gong cha', 'old chang kee', 'swensen']],
 	['Groceries', ['ntuc', 'fairprice', 'fair price', 'cold storage', 'giant', 'sheng siong', 'redmart', 'don don donki', 'donki', 'prime supermarket', 'mustafa', 'supermarket', 'grocer', 'market', 'meat', 'fishmonger', 'fruit']],
-	['Transport', ['grab', 'gojek', 'tada', 'ryde', 'comfort', 'cdg', 'taxi', 'simplygo', 'transitlink', 'ez-link', 'ezlink', 'bus/mrt', 'mrt', 'smrt', 'sbs transit', 'shell', 'esso', 'caltex', 'spc', 'sinopec', 'petrol', 'parking', 'carpark', 'car park', 'erp', 'lta', 'road tax', 'getgo', 'bluesg', 'transport']],
+	['Transport', ['grab', 'gojek', 'tada', 'ryde', 'comfort', 'cdg', 'taxi', 'simplygo', 'transitlink', 'ez-link', 'ezlink', 'bus/mrt', 'mrt', 'anywheel', 'helloride', 'sg bike', 'smrt', 'sbs transit', 'shell', 'esso', 'caltex', 'spc', 'sinopec', 'petrol', 'parking', 'carpark', 'car park', 'erp', 'lta', 'road tax', 'getgo', 'bluesg', 'transport']],
 	['Subscriptions', ['netflix', 'spotify', 'disney', 'apple.com', 'apple com bill', 'itunes', 'icloud', 'google storage', 'google one', 'youtube', 'chatgpt', 'openai', 'adobe', 'microsoft', 'office 365', 'amazon prime', 'subscription', 'patreon', 'duolingo', 'claude.ai', 'anthropic']],
 	['Utilities & bills', ['sp services', 'sp group', 'sp digital', 'singtel', 'starhub', 'm1 ', 'circles', 'myrepublic', 'viewqwest', 'simba', 'giga', 'pub ', 'city gas', 'senoko', 'geneco', 'keppel electric', 'tuas power', 'utilities', 'electricity', 'water', 'gas', 'mobile', 'broadband', 'internet']],
 	['Housing', ['hdb', 'rent', 'rental', 'town council', 'mcst', 'condo', 'mortgage', 'home loan', 'property tax', 'iras property', 'aircon', 'plumber', 'renovation', 'ikea']],
@@ -537,11 +697,11 @@ export const KEYWORDS: [string, string[]][] = [
 	['Education', ['school', 'moe', 'tuition', 'enrichment', 'kumon', 'student care', 'studentcare', 'academy', 'learning', 'tutor', 'lesson', 'piano', 'swim school', 'music school', 'education', 'course', 'udemy', 'coursera', 'popular book', 'books']],
 	['Kids', ['toys', 'kiddy palace', 'mothercare', 'baby', 'kids', 'children', 'playground', 'smiggle', 'pet lovers', 'diapers']],
 	['Insurance', ['insurance', 'aia', 'prudential', 'great eastern', 'income insurance', 'ntuc income', 'aviva', 'singlife', 'manulife', 'fwd', 'hsbc life', 'tokio marine', 'msig', 'etiqa', 'chubb', 'axa']],
-	['Travel', ['airline', 'airlines', 'airways', 'singapore airlines', 'scoot', 'jetstar', 'airasia', 'agoda', 'booking.com', 'expedia', 'hotel', 'resort', 'airbnb', 'klook', 'trip.com', 'traveloka', 'changi', 'travel', 'cruise']],
+	['Travel', ['airline', 'airlines', 'airways', 'singapore airlines', 'scoot', 'flyscoot', 'jetstar', 'airasia', 'agoda', 'booking.com', 'expedia', 'hotel', 'resort', 'airbnb', 'klook', 'trip.com', 'traveloka', 'changi', 'travel', 'cruise']],
 	['Entertainment', ['cinema', 'golden village', 'gv ', 'shaw', 'cathay', 'steam', 'playstation', 'nintendo', 'xbox', 'zoo', 'mandai', 'wildlife', 'sentosa', 'universal studios', 'concert', 'sistic', 'ticket', 'bowling', 'karaoke', 'museum', 'theme park', 'entertainment', 'games']],
 	['Personal care', ['salon', 'barber', 'hair', 'spa', 'nail', 'beauty', 'sephora', 'manicure', 'massage', 'cosmetic']],
 	['Gifts & donations', ['donation', 'donate', 'charity', 'giving.sg', 'gift', 'florist', 'flowers', 'red cross', 'community chest', 'mosque', 'church', 'temple', 'zakat']],
-	['Fees & charges', ['fee', 'fees', 'charge', 'charges', 'interest charged', 'finance charge', 'late payment', 'annual fee', 'service charge', 'admin charge', 'penalty', 'commission']],
+	['Fees & charges', ['fee', 'fees', 'charge', 'charges', 'interest charged', 'finance charge', 'late payment', 'annual fee', 'gst @', 'service charge', 'admin charge', 'penalty', 'commission']],
 	['Shopping', ['shopee', 'lazada', 'amazon', 'qoo10', 'taobao', 'uniqlo', 'h&m', 'zara', 'cotton on', 'courts', 'harvey norman', 'challenger', 'best denki', 'decathlon', 'daiso', 'muji', 'popular', 'takashimaya', 'tangs', 'isetan', 'robinsons', 'metro', 'shopping', 'mall', 'store', 'shop', 'retail', 'fashion', 'apparel', 'electronics']]
 ];
 
@@ -552,6 +712,8 @@ const KEYWORD_RES: [string, RegExp][] = KEYWORDS.map(([name, words]) => [name, n
 /** A category name from the keyword list, or null. Only money in can be Income. */
 export function keywordCategory(t: { payee: string; description: string; bankCategory: string; direction: Direction }): string | null {
 	const hay = ` ${[t.payee, t.description, t.bankCategory].join(' ').toLowerCase().replace(/\s+/g, ' ')} `;
+	// A bill payment received on a card statement is the card being paid off.
+	if (t.direction === 'credit' && /(?:^|[^a-z])(bill payment|payment received|payment - thank)/.test(hay)) return 'Transfers';
 	for (const [name, re] of KEYWORD_RES) {
 		if (name === 'Income' && t.direction !== 'credit') continue;
 		if (re.test(hay)) return name;

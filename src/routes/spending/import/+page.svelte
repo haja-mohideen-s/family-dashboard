@@ -7,14 +7,22 @@
 	import { looksSensitive, SENSITIVE_MESSAGE } from '#lib/core/guard.ts';
 	import {
 		applyMapping,
+		countStatementLines,
 		detectDelimiter,
 		FIELD_NAMES,
 		firstDataRow,
+		fromStatementRows,
 		guessMapping,
+		maskNumbers,
 		parseDelimited,
+		parseStatementLines,
 		retentionStart,
 		signature,
-		type Mapping
+		statementParts,
+		type Mapping,
+		type ParsedRow,
+		type Skipped,
+		type StatementRow
 	} from '#lib/core/spending.ts';
 	import { ENGINE_NAMES, runAutoTag } from '#lib/spending.ts';
 	import type { SpendingData } from '#lib/types.ts';
@@ -43,6 +51,45 @@
 	let mapping = $state<Mapping | null>(null);
 	let remembered = $state(false);
 	let error = $state<string | null>(null);
+	/** The file's text, for reading it as a statement. */
+	let text = $state('');
+	/** How the file is read: by Workers AI, by columns (CSV), or line by line (card statements). */
+	let how = $state<'ai' | 'columns' | 'lines'>('columns');
+	let aiRead = $state<{ rows: ParsedRow[]; skipped: Skipped[] } | null>(null);
+	let reading = $state<string | null>(null);
+	/** Most parts of one file sent to Workers AI (60 lines each). */
+	const MAX_PARTS = 20;
+
+	/** Columns or line by line, whichever finds more transactions. */
+	function bestWithoutAi(): 'columns' | 'lines' {
+		const byColumns = mapping ? applyMapping(rows, mapping).rows.length : 0;
+		return parseStatementLines(text, clockNow.today).rows.length > byColumns ? 'lines' : 'columns';
+	}
+
+	async function readWithAi() {
+		const parts = statementParts(text);
+		if (parts.length > MAX_PARTS) {
+			error = `That file is too long for Workers AI (over ${MAX_PARTS * 60} lines). Export one month at a time, or read it another way.`;
+			how = bestWithoutAi();
+			return;
+		}
+		how = 'ai';
+		error = null;
+		aiRead = null;
+		const found: StatementRow[] = [];
+		try {
+			for (let i = 0; i < parts.length; i++) {
+				reading = parts.length > 1 ? `Reading with Workers AI… part ${i + 1} of ${parts.length}` : 'Reading with Workers AI…';
+				const r: { rows: StatementRow[] } = await api.post('/api/spending/read', { text: parts[i] });
+				found.push(...r.rows);
+			}
+			aiRead = fromStatementRows(found, maskNumbers(text), clockNow.today);
+		} catch (e) {
+			error = e instanceof Error ? e.message : 'Workers AI could not read the file.';
+			how = bestWithoutAi();
+		}
+		reading = null;
+	}
 
 	async function choose(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
@@ -57,19 +104,25 @@
 			error = "Pick a CSV or text file. In Excel or Numbers, use Save as → CSV. PDF statements can't be read.";
 			return;
 		}
-		const text = await file.text();
-		const parsed = parseDelimited(text, detectDelimiter(text));
+		const content = await file.text();
+		const parsed = parseDelimited(content, detectDelimiter(content));
 		if (parsed.length < 2) {
 			error = "Couldn't find any rows in that file.";
 			return;
 		}
 		fileName = file.name;
+		text = content;
 		rows = parsed;
+		aiRead = null;
 		await loaded;
 		const guess = guessMapping(parsed);
 		const known = saved.find((f) => f.signature === signature(parsed, guess.headerRow))?.mapping;
 		remembered = !!known;
 		mapping = known ? { ...guess, ...known, headerRow: guess.headerRow } : guess;
+		// A layout confirmed before is read the same way again; anything else goes to Workers AI.
+		if (known) how = 'columns';
+		else if (aiOn) await readWithAi();
+		else how = bestWithoutAi();
 	}
 
 	const header = $derived(mapping && mapping.headerRow >= 0 ? rows[mapping.headerRow] : []);
@@ -83,7 +136,11 @@
 			return { i, label: `${name}${eg}` };
 		})
 	);
-	const result = $derived(mapping ? applyMapping(rows, mapping) : { rows: [], skipped: [] });
+	const result = $derived(
+		how === 'ai' ? (aiRead ?? { rows: [], skipped: [] }) : how === 'lines' ? parseStatementLines(text, clockNow.today) : mapping ? applyMapping(rows, mapping) : { rows: [], skipped: [] }
+	);
+	/** Lines that start with a date and end with an amount: shown when Workers AI read a different number. */
+	const lineCount = $derived(text ? countStatementLines(text) : 0);
 	const since = $derived(retentionStart(clockNow.today));
 	const keep = $derived(result.rows.filter((r) => r.date >= since));
 	const tooOld = $derived(result.rows.length - keep.length);
@@ -96,13 +153,13 @@
 
 	let busy = $state<string | null>(null);
 	async function run() {
-		if (!mapping || keep.length === 0) return;
+		if (!mapping || keep.length === 0 || reading) return;
 		if (looksSensitive(account)) {
 			error = SENSITIVE_MESSAGE;
 			return;
 		}
 		error = null;
-		const sig = signature(rows, mapping.headerRow);
+		const sig = how === 'columns' ? signature(rows, mapping.headerRow) : '';
 		let importId: number | null = null;
 		let added = 0;
 		let duplicates = 0;
@@ -114,8 +171,8 @@
 					importId,
 					fileName,
 					account: account.trim(),
-					signature: sig,
-					mapping: { ...mapping, headerRow: undefined },
+					signature: sig || undefined,
+					mapping: sig ? { ...mapping, headerRow: undefined } : undefined,
 					rows: part
 				});
 				importId = r.importId;
@@ -153,21 +210,35 @@
 	<header class="page-head">
 		<div>
 			<h1 class="page-title">Import</h1>
-			<p class="page-sub">A CSV or text file exported from your bank or card. It's read on this phone; only the rows are saved.</p>
+			<p class="page-sub">A CSV or text file exported from your bank or card. Only the rows are saved, not the file.</p>
 		</div>
 	</header>
-	<div class="steps" aria-hidden="true"><span class:on={!mapping}>1 · File</span><span class:on={!!mapping && !busy}>2 · Check</span><span class:on={!!busy}>3 · Save and tag</span></div>
+	<div class="steps" aria-hidden="true"><span class:on={!mapping || !!reading}>1 · File</span><span class:on={!!mapping && !busy && !reading}>2 · Check</span><span class:on={!!busy}>3 · Save and tag</span></div>
 
 	<label class="field"
 		><span>File</span>
-		<input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain,text/tab-separated-values" onchange={choose} disabled={!!busy} />
-		<span class="hint">Most banks have “Download” or “Export” on the transaction history page. Pick CSV.</span></label
+		<input type="file" accept=".csv,.txt,.tsv,text/csv,text/plain,text/tab-separated-values" onchange={choose} disabled={!!busy || !!reading} />
+		<span class="hint">A CSV export, or a statement saved as text. {aiOn
+				? 'Workers AI reads it into transactions: the text goes to Workers AI on your Cloudflare account, with card and account numbers masked first.'
+				: "It's read on this phone."}</span></label
 	>
 	<label class="field"><span>Account name (optional)</span><input bind:value={account} maxlength="40" placeholder="e.g. Joint account, Mira's card" disabled={!!busy} /></label>
 
 	{#if error}<p class="error" role="alert" style="margin-top:12px">{error}</p>{/if}
 
-	{#if mapping}
+	{#if reading}
+		<p class="muted" role="status" style="margin-top:16px">{reading}</p>
+	{:else if mapping}
+		<fieldset class="picker" style="margin-top:16px">
+			<legend>Read the file</legend>
+			{#if aiOn}<button type="button" class="chip" aria-pressed={how === 'ai'} onclick={() => (aiRead ? (how = 'ai') : readWithAi())}>With Workers AI</button>{/if}
+			<button type="button" class="chip" aria-pressed={how === 'columns'} onclick={() => (how = 'columns')}>By columns</button>
+			<button type="button" class="chip" aria-pressed={how === 'lines'} onclick={() => (how = 'lines')}>Line by line</button>
+		</fieldset>
+		{#if how === 'lines'}<p class="faint" style="margin:4px 0 0">For card statements: a date, a description and one amount on each line, with CR for money in.</p>{/if}
+		{#if how === 'ai'}<p class="faint" style="margin:4px 0 0">Each row is checked against the file: balances and totals are left out, and a row whose amount isn't in the file is skipped.</p>{/if}
+
+		{#if how === 'columns'}
 		<section class="section">
 			<div class="section-head"><h2 class="h2">Columns</h2>{#if remembered}<span class="pill good">Remembered from last time</span>{/if}</div>
 			<p class="muted" style="margin:0;font-size:14px">Check each one against the preview below.</p>
@@ -259,6 +330,7 @@
 				<span class="hint">Helps tagging. A bank category with the same name as one of yours is used as it is.</span></label
 			>
 		</section>
+		{/if}
 
 		<section class="section">
 			<h2 class="h2">Preview</h2>
@@ -266,13 +338,13 @@
 				<p class="muted" style="margin:6px 0 0;font-size:14px">
 					<strong>{keep.length}</strong> transactions{#if range}, {shortDate(range[0])} to {shortDate(range[1])}{/if}: {money(outCents)} out, {money(inCents)} in.
 					{#if tooOld}{tooOld} older than 12 months will be left out.{/if}
-					{#if result.skipped.length}{result.skipped.length} lines without a date or amount are skipped.{/if}
+					{#if result.skipped.length}{result.skipped.length} {result.skipped.length === 1 ? 'line is' : 'lines are'} skipped.{/if}
 				</p>
 				<div class="scroll-x">
 					<table class="map-table">
 						<thead><tr><th>Date</th><th>Payee</th><th style="text-align:right">Amount</th></tr></thead>
 						<tbody>
-							{#each keep.slice(0, 8) as r, i (i)}
+							{#each keep.slice(0, how === 'columns' ? 8 : 100) as r, i (i)}
 								<tr>
 									<td style="white-space:nowrap">{shortDate(r.date)}</td>
 									<td>{r.payee}{#if r.description}<div class="faint">{r.description}</div>{/if}</td>
@@ -282,21 +354,24 @@
 						</tbody>
 					</table>
 				</div>
-				<p class="faint">Money out shows with a minus. If they're the wrong way round, change “Money out is written as”.</p>
+				{#if how === 'ai' && lineCount > 0 && lineCount !== result.rows.length}
+					<p class="error" role="status">The file has {lineCount} lines that look like transactions, and Workers AI read {result.rows.length}. Check the skipped lines below, or try “Line by line”.</p>
+				{/if}
+				<p class="faint">Money out shows with a minus.{#if how === 'columns'} If they're the wrong way round, change “Money out is written as”.{/if}</p>
 			{:else}
-				<div class="empty">No transactions with these columns. Check the date and amount columns.</div>
+				<div class="empty">{how === 'columns' ? 'No transactions with these columns. Check the date and amount columns.' : 'No transactions found this way. Try another way of reading the file above.'}</div>
 			{/if}
 			{#if result.skipped.length}
 				<details style="margin-top:8px">
 					<summary class="faint">Skipped lines</summary>
 					<ul class="faint" style="padding-left:18px">
-						{#each result.skipped.slice(0, 20) as s (s.line)}<li>Line {s.line}: {s.reason} · {s.text}</li>{/each}
+						{#each result.skipped.slice(0, 20) as s (s.line)}<li>{how === 'ai' ? 'Row' : 'Line'} {s.line}: {s.reason} · {s.text}</li>{/each}
 					</ul>
 				</details>
 			{/if}
 		</section>
 
-		<button class="btn btn-primary btn-block" style="margin-top:20px" onclick={run} disabled={!!busy || keep.length === 0}>
+		<button class="btn btn-primary btn-block" style="margin-top:20px" onclick={run} disabled={!!busy || !!reading || keep.length === 0}>
 			{busy ?? `Import ${keep.length} transactions`}
 		</button>
 		<p class="faint" style="margin-top:8px">Rows already imported are skipped, so overlapping files are fine. Then each new transaction is tagged by {aiOn ? 'Workers AI' : 'the built-in keyword list'}.</p>

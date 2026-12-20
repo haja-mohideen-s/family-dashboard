@@ -20,7 +20,13 @@ import {
 	retentionStart,
 	totals,
 	type SpendTag,
-	type Txn
+	type Txn,
+	countStatementLines,
+	fromStatementRows,
+	parseStatementLines,
+	statementDate,
+	statementParts,
+	type StatementRow
 } from '../src/lib/core/spending';
 
 const TAGS: SpendTag[] = [
@@ -257,5 +263,92 @@ describe('totals', () => {
 		expect(text).toContain('Groceries');
 		expect(text).not.toContain('Toast Box');
 		expect(claudeSummary(txns, TAGS, '2026-12-20', { ...opt, payees: true })).toContain('Toast Box');
+	});
+});
+
+// A card statement saved as text (from a PDF): table borders, dates without a year, CR for money in,
+// and balance and total lines that aren't transactions.
+const STATEMENT = `=== Page 1, table 2 ===
+        │  PREVIOUS BALANCE                      │  500.00
+06 JUL  │  BILL PAYMENT - BANK INTERNET          │  500.00 CR
+
+=== Page 1, table 3 ===
+10 JUN  │  BUS/MRT 123456789                     │  17.02
+14 JUN  │  NTUC FAIRPRICE APP PAY                │  7.32
+23 JUN  │  APPLE.COM/BILL CORK     │  IRL  │  10.08
+24 JUN  │  SHOPEE APPLEPAY         │       │  4.95 CR
+03 JUL  │  ANNUAL FEE                            │  1,180.00
+        │                         │       │  SUB-TOTAL:  │  718.77
+        │                         │       │  TOTAL:      │  718.77`;
+
+describe('statements', () => {
+	it('dates without a year take the latest year that is not in the future', () => {
+		expect(statementDate('10 JUN', '2026-12-20')).toBe('2026-06-10');
+		expect(statementDate('28 Dec', '2027-01-05')).toBe('2026-12-28');
+		expect(statementDate('Jan 2', '2027-01-05')).toBe('2027-01-02');
+		expect(statementDate('25/12', '2026-12-20')).toBe('2026-12-25');
+		expect(statementDate('03/07/2026', '2026-12-20')).toBe('2026-07-03');
+		expect(statementDate('31 FEB', '2026-12-20')).toBeNull();
+		expect(statementDate('PREVIOUS', '2026-12-20')).toBeNull();
+	});
+
+	it('reads a card statement line by line, leaving out balances and totals', () => {
+		const { rows, skipped } = parseStatementLines(STATEMENT, '2026-12-20');
+		expect(rows.map((r) => [r.date, r.payee, r.amountCents, r.direction])).toEqual([
+			['2026-07-06', 'BILL PAYMENT - BANK INTERNET', 50000, 'credit'],
+			['2026-06-10', 'BUS/MRT ••••6789', 1702, 'debit'],
+			['2026-06-14', 'NTUC FAIRPRICE APP PAY', 732, 'debit'],
+			['2026-06-23', 'APPLE.COM/BILL CORK', 1008, 'debit'],
+			['2026-06-24', 'SHOPEE APPLEPAY', 495, 'credit'],
+			['2026-07-03', 'ANNUAL FEE', 118000, 'debit']
+		]);
+		expect(rows[3].description).toBe('IRL');
+		expect(skipped.map((s) => s.reason)).toEqual(['Balance or total', 'Balance or total', 'Balance or total']);
+		expect(countStatementLines(STATEMENT)).toBe(6);
+	});
+
+	it('skips a line with an amount and a running balance rather than guess', () => {
+		const { rows, skipped } = parseStatementLines('01 JUL  COFFEE  4.50  1,234.00', '2026-12-20');
+		expect(rows).toHaveLength(0);
+		expect(skipped[0].reason).toBe('More than one amount');
+	});
+
+	it('checks the rows Workers AI read against the file', () => {
+		const found: StatementRow[] = [
+			{ date: '10 JUN', payee: 'BUS/MRT ••••6789', details: '', amount: '17.02', direction: 'debit' },
+			{ date: '24 JUN', payee: 'SHOPEE APPLEPAY', details: '', amount: '4.95 CR', direction: 'debit' },
+			{ date: '03 JUL', payee: 'ANNUAL FEE', details: '', amount: '1,180.00', direction: 'debit' },
+			{ date: '', payee: 'PREVIOUS BALANCE', details: '', amount: '500.00', direction: 'debit' },
+			{ date: '11 JUN', payee: 'MADE UP CAFE', details: '', amount: '99.99', direction: 'debit' },
+			{ date: '12 JUN', payee: 'NO AMOUNT', details: '', amount: 'n/a', direction: 'debit' },
+			{ date: 'someday', payee: 'NTUC FAIRPRICE APP PAY', details: '', amount: '7.32', direction: 'debit' }
+		];
+		const { rows, skipped } = fromStatementRows(found, STATEMENT, '2026-12-20');
+		expect(rows.map((r) => [r.date, r.payee, r.amountCents, r.direction])).toEqual([
+			['2026-06-10', 'BUS/MRT ••••6789', 1702, 'debit'],
+			// CR in the amount wins over the direction the AI gave.
+			['2026-06-24', 'SHOPEE APPLEPAY', 495, 'credit'],
+			['2026-07-03', 'ANNUAL FEE', 118000, 'debit']
+		]);
+		expect(skipped.map((s) => s.reason)).toEqual(['Balance or total', 'Amount not found in the file', 'No amount', 'No date']);
+	});
+
+	it('does not accept an amount that is only part of a number in the file', () => {
+		const found: StatementRow[] = [{ date: '03 JUL', payee: 'ANNUAL FEE', details: '', amount: '180.00', direction: 'debit' }];
+		expect(fromStatementRows(found, STATEMENT, '2026-12-20').skipped[0].reason).toBe('Amount not found in the file');
+	});
+
+	it('splits the text into parts for Workers AI, with numbers masked', () => {
+		const parts = statementParts(STATEMENT, 4);
+		const lines = STATEMENT.split('\n').filter((l) => l.trim()).length;
+		expect(parts).toHaveLength(Math.ceil(lines / 4));
+		expect(parts.join('\n')).not.toMatch(/123456789/);
+		expect(parts.join('\n')).toContain('••••6789');
+		expect(parts.join('\n').split('\n')).toHaveLength(lines);
+	});
+
+	it('a bill payment received on a card statement is a transfer', () => {
+		expect(keywordCategory({ payee: 'BILL PAYMENT - BANK INTERNET', description: '', bankCategory: '', direction: 'credit' })).toBe('Transfers');
+		expect(keywordCategory({ payee: 'YOUTRIP', description: '', bankCategory: '', direction: 'debit' })).toBe('Transfers');
 	});
 });

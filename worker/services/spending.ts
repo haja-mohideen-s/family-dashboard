@@ -12,6 +12,7 @@ import {
 	type Direction,
 	type Rule,
 	type SpendTag,
+	type StatementRow,
 	type TagKind,
 	type TagRole,
 	type TagSource,
@@ -506,6 +507,89 @@ async function askAi(ctx: Ctx, groups: Candidate[][], tagList: SpendTag[]): Prom
 		answers[n] = ids;
 	}
 	return answers;
+}
+
+// ---------------------------------------------------------------------------
+// Reading a statement with Workers AI
+// ---------------------------------------------------------------------------
+
+/** Longest part of a file read in one call. The browser splits the file (statementParts). */
+const READ_MAX_CHARS = 8000;
+
+const READ_SYSTEM = [
+	'You read bank and credit card statements that were exported or converted to text, in any layout.',
+	'Extract every transaction, in the order it appears. Return each field exactly as written in the text; never reformat or translate it.',
+	'date: the transaction date as written (for example "10 JUN" or "03/07/2026"). When a line has two dates, use the first.',
+	'payee: the merchant, person or description of the transaction, as written.',
+	'details: any other text on the line, such as a country, reference or foreign amount; empty when there is none.',
+	'amount: the transaction amount as written, keeping CR, DR, a minus sign or brackets. When a line has a running balance, the amount is the transaction amount, never the balance.',
+	'direction: "debit" for money out (purchases, fees, withdrawals, transfers out); "credit" for money in (refunds, deposits, payments received, amounts marked CR). On a credit card statement a plain amount is a debit.',
+	'Leave out balances (previous, opening, closing, new), totals, sub-totals, minimum payments, credit limits, column headings and page markers.',
+	'Never invent, merge or split transactions. Masked numbers such as ••••1234 stay as written.'
+].join(' ');
+
+const READ_SCHEMA = {
+	type: 'object',
+	properties: {
+		rows: {
+			type: 'array',
+			items: {
+				type: 'object',
+				properties: {
+					date: { type: 'string' },
+					payee: { type: 'string' },
+					details: { type: 'string' },
+					amount: { type: 'string' },
+					direction: { type: 'string', enum: ['debit', 'credit'] }
+				},
+				required: ['date', 'payee', 'details', 'amount', 'direction']
+			}
+		}
+	},
+	required: ['rows']
+};
+
+/**
+ * Reads one part of a statement into rows with Workers AI. Long numbers are masked before the text
+ * reaches the model. The browser checks every row against the file (fromStatementRows) before
+ * showing the preview, and nothing is saved until the person imports.
+ */
+export async function readStatement(ctx: Ctx, b: Body): Promise<{ rows: StatementRow[] }> {
+	requireMember(ctx);
+	if (!aiAvailable(ctx)) throw new UserError('Workers AI is not available here, so the file was read line by line instead.', 503);
+	const text = maskNumbers(typeof b.text === 'string' ? b.text : '').trim();
+	if (!text) throw new UserError('Send the text to read.');
+	if (text.length > READ_MAX_CHARS) throw new UserError(`Send at most ${READ_MAX_CHARS} characters at a time.`);
+	let data: unknown;
+	try {
+		const out = (await ctx.env.AI!.run(AI_MODEL, {
+			messages: [
+				{ role: 'system', content: READ_SYSTEM },
+				{ role: 'user', content: `Statement text:\n${text}` }
+			],
+			response_format: { type: 'json_schema', json_schema: READ_SCHEMA },
+			max_tokens: 4096,
+			temperature: 0
+		} as never)) as { response?: unknown };
+		data = typeof out.response === 'string' ? JSON.parse(out.response) : out.response;
+	} catch (e) {
+		console.error('Workers AI statement reading failed', e);
+		throw new UserError('Workers AI could not read this part of the file. Try again, or read it line by line.', 502);
+	}
+	const list = (data as { rows?: unknown })?.rows;
+	if (!Array.isArray(list)) throw new UserError('Workers AI returned no rows. Try again, or read it line by line.', 502);
+	const field = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : typeof v === 'number' ? String(v) : '');
+	const rows = list.slice(0, 500).map((raw): StatementRow => {
+		const r = (raw ?? {}) as Record<string, unknown>;
+		return {
+			date: field(r.date, 40),
+			payee: maskNumbers(field(r.payee, 200)),
+			details: maskNumbers(field(r.details, 300)),
+			amount: field(r.amount, 40),
+			direction: r.direction === 'credit' ? 'credit' : r.direction === 'debit' ? 'debit' : null
+		};
+	});
+	return { rows };
 }
 
 // ---------------------------------------------------------------------------
