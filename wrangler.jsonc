@@ -19,6 +19,9 @@
 			"migrations_dir": "migrations"
 		}
 	],
+	// Workers AI tags bank transactions. It has no local version: `npm run dev` runs with --local,
+	// where demo mode uses the built-in keyword list instead.
+	"ai": { "binding": "AI" },
 	"triggers": { "crons": ["*/15 * * * *"] },
 	"vars": {
 		// "true" runs with a sample family and a calendar kept in D1, with no Google account.

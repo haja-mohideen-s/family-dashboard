@@ -74,3 +74,14 @@ export interface SchoolInfo {
 	periods: SchoolPeriod[];
 	holidays: { date: string; name: string }[];
 }
+
+export interface SpendingData {
+	since: string;
+	tags: (import('./core/spending').SpendTag & { count: number })[];
+	transactions: import('./core/spending').Txn[];
+	rules: import('./core/spending').Rule[];
+	imports: { id: number; fileName: string; account: string; added: number; duplicates: number; byMemberId: number | null; at: string }[];
+	formats: { signature: string; mapping: import('./core/spending').Mapping | null }[];
+	/** Workers AI is set up (false in demo mode: the keyword list is used). */
+	ai: boolean;
+}

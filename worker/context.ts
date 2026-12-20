@@ -30,7 +30,7 @@ export function makeCtx(env: Env, waitUntil: (p: Promise<unknown>) => void, now 
 	};
 }
 
-export type Topic = 'tasks' | 'grocery' | 'fees' | 'goals' | 'trips' | 'calendar' | 'members';
+export type Topic = 'tasks' | 'grocery' | 'fees' | 'goals' | 'trips' | 'calendar' | 'members' | 'spending';
 
 /** Adds a row to the changes feed that open screens poll. */
 export async function logChange(ctx: Ctx, topic: Topic, summary: string | null = null): Promise<void> {

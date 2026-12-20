@@ -21,6 +21,7 @@
 	<ul class="menu">
 		<li><a href="/fees"><span class="ic"><Icon name="fee" /></span><span><strong>Fees</strong><small>What's due, what's paid, totals</small></span></a></li>
 		<li><a href="/goals"><span class="ic"><Icon name="goal" /></span><span><strong>Goals</strong><small>Family and personal goals, milestones</small></span></a></li>
+		<li><a href="/spending"><span class="ic"><Icon name="spend" /></span><span><strong>Spending</strong><small>Bank transactions, categories, tags, insights</small></span></a></li>
 		<li><a href="/trips"><span class="ic"><Icon name="trip" /></span><span><strong>Trips</strong><small>Plans, bookings, packing</small></span></a></li>
 	</ul>
 	<ul class="menu">
