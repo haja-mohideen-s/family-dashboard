@@ -4,17 +4,20 @@ import type { Task } from '../src/lib/core/tasks';
 import { syncFee, syncTask, syncTrip, writeGoalReview } from './calendar/writer';
 import { all, first, run, update } from './db';
 import type { Ctx } from './context';
+import { pruneOld } from './services/spending';
 import { getTrip } from './services/trips';
 
 /**
  * Runs every 15 minutes from the Cron Trigger. Each job is safe to run again: calendar work only
- * touches rows without an event id, and the goal review records a job run.
+ * touches rows without an event id, the goal review records a job run, and spending only keeps
+ * the last 12 months.
  */
 export async function runJobs(ctx: Ctx): Promise<void> {
 	for (const [name, job] of [
 		['calendar-catch-up', calendarCatchUp],
 		['goal-review', goalReview],
-		['tidy', tidy]
+		['tidy', tidy],
+		['spending-retention', pruneOld]
 	] as const) {
 		try {
 			await job(ctx);

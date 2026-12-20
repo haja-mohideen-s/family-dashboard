@@ -45,7 +45,9 @@ const go = (page, path) => page.goto(BASE + path, { waitUntil: 'domcontentloaded
 			['/fees', 'Fees'],
 			['/goals', 'Goals'],
 			['/trips', 'Trips'],
-			['/settings', 'Settings']
+			['/settings', 'Settings'],
+			['/spending', 'Spending'],
+			['/spending/tags', 'Categories and tags']
 		]) {
 			await go(page, path);
 			const h = page.locator('.page-title').first();
@@ -102,6 +104,20 @@ const go = (page, path) => page.goto(BASE + path, { waitUntil: 'domcontentloaded
 		await page.getByRole('button', { name: /^8 Jan 2027/ }).click();
 		await page.getByText('Misses 5 school days.').waitFor({ timeout: 3000 });
 		await page.getByRole('button', { name: 'Cancel' }).click();
+	});
+
+	await step('import a bank file, then the same file again', async () => {
+		const d = new Date();
+		const date = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+		const csv = `Date,Description,Amount\n${date},SMOKE CAFE ${stamp},-12.30\n${date},NTUC FAIRPRICE ${stamp},-45.10\n`;
+		const file = { name: 'smoke.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) };
+		for (const expected of ['2 added', '0 added, 2 already there']) {
+			await go(page, '/spending/import');
+			await page.locator('input[type=file]').setInputFiles(file);
+			await page.getByRole('button', { name: 'Import 2 transactions' }).click();
+			await page.locator('.toast').getByText(expected).waitFor({ timeout: 15000 });
+		}
+		await page.getByText(`NTUC FAIRPRICE ${stamp}`).first().waitFor();
 	});
 
 	await browser.close();

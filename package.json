@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --var DEMO_MODE:true",
+    "dev": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --local --var DEMO_MODE:true",
     "dev:ui": "vite dev",
     "build": "vite build",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && tsc -p worker/tsconfig.json --noEmit",

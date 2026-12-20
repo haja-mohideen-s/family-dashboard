@@ -47,7 +47,7 @@ export async function attempt<T>(work: () => Promise<T>, done?: string, undo?: (
 
 // --- Live updates: poll the changes feed while the app is on screen ---
 
-export type Topic = 'tasks' | 'grocery' | 'fees' | 'goals' | 'trips' | 'calendar' | 'members';
+export type Topic = 'tasks' | 'grocery' | 'fees' | 'goals' | 'trips' | 'calendar' | 'members' | 'spending';
 type Listener = { topics: Topic[]; fn: () => void };
 const listeners = new Set<Listener>();
 let lastId = 0;

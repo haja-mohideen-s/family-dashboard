@@ -36,7 +36,8 @@ npm run dev
 
 Open http://localhost:8787 and pick "Continue as Haja" or "Continue as Mira". Open it in a second
 browser as the other adult to watch the grocery list and tasks sync. The demo data is created on the
-first request; delete `.wrangler/state` to start again.
+first request; delete `.wrangler/state` to start again. `npm run dev` runs fully local, so Workers AI
+is not available there: Auto-tag in demo mode uses the built-in keyword list.
 
 Checks and tests:
 
@@ -66,15 +67,18 @@ npm run e2e
 | Fees | Month total, paid so far, next 30 days. Monthly (29–31 fall on the month's last day), termly (from school term dates), yearly, one-off. Auto-debits ask "did it go through?". Each fee is a recurring event on the Payments calendar. |
 | Goals | Family or personal goals with milestones and progress; quarterly review on the calendar. |
 | Trips | Ideas, plans, booked. Holiday-aware date picker that counts school days missed, bookings, packing list from a template, pre-trip tasks created for you. |
+| Spending | Import a CSV or text export from your bank or card (columns are guessed and remembered per bank, and re-importing skips rows already there). Shows spend and money in for a month or 12 months, a monthly trend, totals by category, tag and payee, and charges that repeat every month. Each transaction has one category and any number of tags (for example a child's name, Reimbursable, a trip). Retag one, many at once, or every transaction from a payee. Auto-tag uses Cloudflare Workers AI, with a built-in keyword list as the fallback. "Copy for Claude" copies a summary (no account numbers, payee names optional) to paste into claude.ai for insights. SGD only; the last 12 months are kept. |
 | Settings | Members and colours, calendar status, MOE terms import, wall tablet pairing, trip templates. |
 | Wall mode | `/wall` on a kitchen tablet: big clock, horizontal transit line, to-dos, deadlines, coming up. Read-only, refreshes every 5 minutes, dark from 10 pm to 6 am. |
 | iPhone widget | Home Screen (small, medium, large) and Lock Screen widgets through the free Scriptable app: next event, tasks due, deadlines, fees and the next trip. Read-only and paired like the wall tablet. See [widgets/ios](widgets/ios/README.md). |
 
 The cron job (every 15 minutes) retries calendar events that failed to save (tasks, fees, trips),
-adds the quarterly goals review, and tidies expired codes and old change records.
+adds the quarterly goals review, tidies expired codes and old change records, and deletes transactions
+older than 12 months.
 
 Privacy rules built in: bank, card and account numbers are refused (any run of 9 or more digits in
-titles, notes, fee and booking details). Only the two listed Google accounts get in. Children have no
+titles, notes, fee and booking details). Imported bank rows have such numbers masked to ••••1234
+before they are saved. The bank file itself is read on the phone and never uploaded. Only the two listed Google accounts get in. Children have no
 accounts. Wall tablets can only read.
 
 **Phase 2** (not in this release): reading a photo of a school circular into a draft event, and
@@ -108,6 +112,10 @@ npx wrangler d1 create family-dashboard
 ```
 
 Copy the `database_id` it prints into `wrangler.jsonc`.
+
+Workers AI (used by Auto-tag on the Spending screen) needs no extra setup: the `AI` binding in
+`wrangler.jsonc` is enough. It uses the free daily allowance first; if that runs out, Auto-tag falls
+back to the keyword list.
 
 ### 2. Google sign-in (the two adults)
 
@@ -184,10 +192,11 @@ type the code. Remove a tablet in Settings to sign it out. For the iPhone widget
 
 ## Status
 
-Checked here in demo mode with `wrangler dev`: type checks, 42 unit tests, the build, and the
+Checked here in demo mode with `wrangler dev`: type checks, 62 unit tests, the build, and the
 end-to-end smoke test (every screen, adding a task, the card-number guard, the grocery list syncing
-to a second browser, paying a fee and undoing it, and the trip picker counting school days).
+to a second browser, paying a fee and undoing it, the trip picker counting school days, and importing
+a bank file twice).
 
 Not yet run against the real services, because this environment has no credentials for them:
-Google sign-in, Google Calendar writes and a deploy to Cloudflare. The code follows each API's
+Google sign-in, Google Calendar writes, Workers AI tagging and a deploy to Cloudflare. The code follows each API's
 documented contract. Expect to try each once while setting up, in the order above.

@@ -8,6 +8,7 @@ import type { Ctx } from './context';
 import { importSchoolYear, schoolPeriods } from './services/calendar';
 import { termStartDates } from './services/fees';
 import { calendarCatchUp } from './jobs';
+import { seedSpending } from './seedSpending';
 
 /** Demo mode: a believable family and week, dated around today so the screens look alive. */
 export async function seedDemo(ctx: Ctx): Promise<void> {
@@ -88,6 +89,8 @@ export async function seedDemo(ctx: Ctx): Promise<void> {
 		task({ title: 'Buy travel insurance (Penang)', assigneeId: mira, tripId: penang, dueAt: at(5), dueAllDay: true }),
 		task({ title: 'Book airport taxi (Penang)', assigneeId: haja, tripId: penang, dueAt: at(-1), dueAllDay: true, doneAt: at(-1, '10:00'), doneById: haja })
 	]);
+
+	await seedSpending(ctx, haja);
 
 	// App-owned events, written the same way the real app writes them.
 	await calendarCatchUp(ctx);

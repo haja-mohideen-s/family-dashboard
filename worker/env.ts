@@ -1,6 +1,8 @@
 export interface Env {
 	DB: D1Database;
 	ASSETS: Fetcher;
+	/** Workers AI, for tagging transactions. Not used in demo mode. */
+	AI?: Ai;
 	DEMO_MODE?: string;
 	FAMILY_CALENDAR_ID?: string;
 	SCHOOL_CALENDAR_ID?: string;
